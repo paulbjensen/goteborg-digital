@@ -2,10 +2,10 @@ import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {PerspectiveCamera,Scene,Vector3} from 'three'
+import {PerspectiveCamera,Scene,Vector3,Vector2} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -103,7 +103,7 @@ test('Landmark batches are finite and shortcuts focus the corresponding towers',
 test('Trees use the near band and release their buffers on eviction',()=>{
  const tile=buildTile(readFileSync('public/tiles/8736-4959.pbf'),8736,4959)
  const trees=tile.root.children[1].getObjectByName('Gothenburg green spaces')
- assert.ok(trees.count>=9&&trees.count<=1250)
+ assert.ok(trees.count>=9&&trees.count<=2400)
  let released=false
  trees.geometry.addEventListener('dispose',()=>released=true)
  tile.dispose()
@@ -224,4 +224,30 @@ test('Harbour skips hidden, high, disabled and redundant captures',()=>{
  assert.equal(renders,2)
  assert.equal(river.uniforms.riverStrength.value,0)
  river.dispose()
+})
+
+test('Woodland is repeatable and avoids water, buildings, holes and roads',()=>{
+ const forest=grove()
+ const rect=(x,z,w,h)=>[[x,z],[x+w,z],[x+w,z+h],[x,z+h]].map(([u,v])=>new Vector2(u,v))
+ const map={buildings:[
+  {kind:'landcover',cover:'wood',rings:[rect(100,100,300,300),rect(100,100,50,300)]},
+  {kind:'water',rings:[rect(150,100,50,300)]},
+  {kind:'building',rings:[rect(200,100,50,300)]}
+ ],streets:[{path:[new Vector2(300,100),new Vector2(300,400)]}]}
+ const a=plantings(map,100,100,300,forest),b=plantings(map,100,100,300,forest)
+ assert.deepEqual(a.instanceMatrix.array,b.instanceMatrix.array)
+ assert.equal(a.geometry.attributes.species.count,a.count)
+ assert.ok(a.count>100)
+ assert.ok(a.geometry.attributes.species.array.includes(3))
+ for(let i=0;i<a.count;i++){
+  const x=a.instanceMatrix.array[16*i+12]
+  assert.ok(x>=250&&x<400&&Math.abs(x-300)>=5)
+ }
+ assert.equal(a.material.map,b.customDepthMaterial.map)
+ let released=false
+ a.material.map.addEventListener('dispose',()=>released=true)
+ a.dispose();b.dispose()
+ assert.equal(released,false)
+ forest.dispose()
+ assert.equal(released,true)
 })

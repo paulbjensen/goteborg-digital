@@ -1,3 +1,4 @@
+import type {Grove} from './foliage'
 import type {RiverUniforms} from './river'
 import {groundAt,relief} from './terrain'
 import {architecture,finish} from './surfaces'
@@ -7,7 +8,7 @@ import {decodeTile,ox,oy,size,type CityMap} from './tiles'
 
 // One batch per tile and detail band. The low band keeps the skyline
 // and terrain, with small buildings and trees filled in nearby.
-export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0},river?:RiverUniforms){
+export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0},river?:RiverUniforms,forest?:Grove){
   const data:CityMap={buildings:[],streets:[]}
   decodeTile(bytes,x,y,data)
   const root=new T.Group()
@@ -78,7 +79,7 @@ export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0},riv
   water.intersect(new T.Box3(new T.Vector3(west,-1,north),new T.Vector3(west+size,1,north+size)))
   root.children[0].add(land.mesh)
   memory+=land.memory
-  const trees=plantings(data,west,north,size)
+  const trees=plantings(data,west,north,size,forest)
   root.children[1].add(trees)
   memory+=trees.instanceMatrix.array.byteLength*2
   return {root,water,get memory(){return memory+land.layer.memory},imagery:land.layer.select,dispose(){

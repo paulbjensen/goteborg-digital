@@ -45,7 +45,7 @@ export class Reader {
 const decoder=new TextDecoder()
 
 type Path=T.Vector2[]
-type Building={kind:string,rings:Path[],height:number,base:number}
+type Building={kind:string,cover?:string,rings:Path[],height:number,base:number}
 type Street={kind:string,path:Path,width:number,bridge:boolean}
 export type CityMap={buildings:Building[],streets:Street[]}
 const widths=new Map(Object.entries({motorway:10,trunk:10,primary:9,secondary:8,tertiary:7,
@@ -104,7 +104,7 @@ export function decodeTile(bytes:Uint8Array,tx:number,ty:number,map:CityMap){
         if(T.ShapeUtils.area(ring)<0){polygon?.rings.push(ring);continue}
         const base=Math.max(0,Number(tags.get('render_min_height'))||0)
         if(name==='landuse'&&!['grass','cemetery','recreation_ground','village_green','forest'].includes(kind))continue
-        polygon={kind:name,rings:[ring],base,height:Math.min(260,Number(tags.get('render_height'))||12)}
+        polygon={kind:name,cover:kind,rings:[ring],base,height:Math.min(260,Number(tags.get('render_height'))||12)}
         map.buildings.push(polygon)
       }
     }

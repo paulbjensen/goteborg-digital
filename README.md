@@ -29,7 +29,7 @@ Choose Lilla Bommen or Karlatornet in the navigation bar to visit the new landma
 
 - `src/landmarks.ts` batches architectural and street details into instances by site. The three landmark towers replace selected shells in the bundled map. Recheck the footprint and height filters in `src/geometry.ts` when refreshing the tiles.
 - `src/surfaces.ts` builds windows, floor bands, roof seams and river ripples in the tile material. Patterns fade with screen size. District palettes use location and building dimensions.
-- `src/trees.ts` samples green polygons deterministically, skips holes, reserves road space and caps each tile at 1,250 trees. Trees follow the near detail band. The small landmark batches are resident and distance culled.
+- `src/trees.ts` samples green polygons deterministically, skips holes, reserves road space and caps each tile at 2,400 trees. Trees follow the near detail band. The small landmark batches are resident and distance culled.
 
 These are stylised reconstructions. Façades, tree positions, transit stops, vessels and architectural details are illustrative. No live transit data is used.
 
@@ -89,3 +89,9 @@ Select **Hisingsbron**, choose **Golden hour** or **Night** in the lighting menu
 The harbour uses a single reflected view across the zero metre datum. It includes the sky, buildings, bridge and simulated traffic. The target is limited to 896 pixels on its longest side and refreshed at most 15 times per second. Ripples and reprojection update every frame. The pass fades out at high altitude and skips views outside mapped water bounds. Reflections are approximate away from sea level. The waves and wakes are visual effects, independent of measured currents or tides.
 
 Window shading adds mullions, recesses, blind variation and warm and cool room lights. Hisingsbron has emissive deck edges and tower markers. The water mask beneath this raised deck replaces the flat road overlay.
+
+## Phase 9 · Urban woodland and seasonal foliage
+
+Choose Ramberget, open the lighting panel and set **Foliage** to Autumn. Choose Golden hour, close the panel and select Skyline view. Winter drops the broadleaf crowns and keeps conifers. Weather is independent, so choose Snow to frost the foliage. These controls affect the trees only. The ground photography stays in April 2021.
+
+The viewer generates a shared texture atlas of three deciduous forms, a conifer, overhead crowns and bare branches. Instanced trees use a small wind displacement, alpha-tested shadows and the harbour reflection pass. Near tiles use a seeded distribution based on mapped cover classes, with denser woodland and more open grass. Placement excludes sampled roads, polygon holes, water and buildings. The station avenue is placed separately along the drive. Tree locations and species are illustrative. Intersecting foliage layers can be visible at close range.

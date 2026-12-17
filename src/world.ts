@@ -1,10 +1,11 @@
+import {grove,seasons,type Season} from './foliage'
 import {harbour} from './river'
 import {covered} from './ground'
 import {elevation,groundAt} from './terrain'
 import {overlay} from './overlay'
 import {baseline,type Snapshot} from './feeds'
 import {mobility} from './mobility'
-import {climate,type Preset,type Weather} from './climate'
+import {climate,conditions,type Preset,type Weather} from './climate'
 import {landmarks} from './landmarks'
 import {road} from './road'
 import * as T from 'three'
@@ -64,7 +65,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   let snapshot:Snapshot|undefined
   const citySites=landmarks(),deck=road(night)
   scene.add(citySites,deck)
-  const river=harbour(),frustum=new T.Frustum(),vp=new T.Matrix4()
+  const forest=grove(),river=harbour(),frustum=new T.Frustum(),vp=new T.Matrix4()
   const idleWakes=river.uniforms.riverWakes.value
   // Only reflect the skyline, bridge, transit, lights and sky. Terrain
   // would obscure the reflected camera and sample its own render target.
@@ -105,7 +106,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       if(!res.ok)throw Error(String(res.status))
       const bytes=new Uint8Array(await res.arrayBuffer())
       if(!alive||controller.signal.aborted)return
-      const tile=buildTile(bytes,i,j,night,river.uniforms)
+      const tile=buildTile(bytes,i,j,night,river.uniforms,forest)
       cache.set(key,tile)
       scene.add(tile.root)
       shadow()
@@ -206,6 +207,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
     if(moving&&!observing)life.update(dt,hud)
     if(!driving)layers.scale(camera.position.distanceTo(controls.target))
+    forest.wind.value+=dt*(forest.snow.value?1.55:1)
     sky.update(dt,camera.position.distanceTo(controls.target),camera.position)
     if(!last||time-last>100){stream();last=time}
     camera.updateMatrixWorld()
@@ -227,7 +229,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
   })
   return {
-    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);shadow()},
+    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);forest.snow.value=Number(conditions(mode,weather).snowy);shadow()},
+    season(value:Season){forest.season.value=seasons.indexOf(value)},
     reflections(on:boolean){river.toggle(on)},
     imagery(on:boolean){photos=on;stream()},
     movement(on:boolean){moving=on;life.root.visible=on&&!observing},
@@ -297,6 +300,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       window.removeEventListener('resize',resize)
       pending.forEach(c=>c.abort())
       cache.forEach(t=>t.dispose())
+      forest.dispose()
       ground.geometry.dispose();ground.material.dispose()
       sun.dispose();controls.dispose();gl.dispose()
     }
