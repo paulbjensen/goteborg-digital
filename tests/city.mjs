@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Vector3,Vector2,ShapeUtils} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/watch'; export * from './src/tour'; export * from './src/photography'; export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {director,film,crossings,cityTour,shots,tourPose,photoSize,photography,surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/photo'; export * from './src/watch'; export * from './src/tour'; export * from './src/photography'; export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {formats,photoFov,stillCamera,encodePhoto,director,film,crossings,cityTour,shots,tourPose,photoSize,photography,surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -446,4 +446,49 @@ test('Watch cameras frame the Polestar in portrait and landscape',()=>{
    }
    assert.ok(views.size>=7)
  }
+})
+
+test('Photo framing preserves the source camera and resets after orbiting',()=>{
+ const original=new PerspectiveCamera(42,1.7,2,13000),focus=new Vector3(12,5,7)
+ original.position.set(44,100,77)
+ original.lookAt(focus)
+ const start=original.clone()
+ const canvas=Object.assign(new EventTarget(),{style:{},ownerDocument:new EventTarget(),getRootNode(){return this.ownerDocument}})
+ const {camera,orbit,reset}=stillCamera(original,focus,canvas)
+ orbit.target.set(4,3,2)
+ camera.position.set(11,7,10)
+ orbit.update()
+ assert.ok(original.position.equals(start.position)&&original.quaternion.equals(start.quaternion))
+ reset()
+ assert.ok(camera.position.distanceTo(start.position)<1e-6)
+ assert.ok(camera.quaternion.angleTo(start.quaternion)<1e-6)
+ orbit.dispose()
+})
+
+test('Photo formats fit the HDR budget and preserve short-axis zoom',()=>{
+ for(const {width,height} of formats){
+   const aspect=width/height
+   assert.equal(photoSize(width,height).w,width)
+   for(const zoom of [.8,1,3]){
+     const fov=photoFov(42,aspect,zoom)
+     assert.ok(Math.abs(Math.tan(fov*Math.PI/360)*Math.min(1,aspect)*zoom-Math.tan(42*Math.PI/360))<1e-6)
+   }
+ }
+})
+
+test('Photo export copies only the WebGL frame plus credits and reports encoder failure',async()=>{
+ const source={width:1080,height:1920}
+ const calls=[]
+ const ctx={drawImage:image=>calls.push(image),measureText:()=>({width:840}),fillRect(){},fillText:text=>calls.push(text)}
+ const copy={getContext:()=>ctx,toBlob:(callback,type)=>callback(new Blob([],{type}))}
+ globalThis.document={createElement:()=>copy}
+ try{
+   assert.equal((await encodePhoto(source)).type,'image/png')
+   assert.equal(copy.width,source.width)
+   assert.equal(copy.height,source.height)
+   assert.equal(calls[0],source)
+   assert.match(calls[1],/OpenStreetMap contributors/)
+   copy.toBlob=callback=>callback(null)
+   await assert.rejects(encodePhoto(source),/encoding failed/)
+ }finally{delete globalThis.document}
 })

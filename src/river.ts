@@ -34,8 +34,8 @@ export function harbour(){
   }
   set('Daylight')
   return {uniforms,set,toggle(on:boolean){enabled=on;elapsed=Infinity},
-    update(dt:number,renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,visible:boolean){
-      uniforms.riverTime.value+=dt
+    update(dt:number,renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,visible:boolean,frozen=false){
+      if(!frozen)uniforms.riverTime.value+=dt
       elapsed+=dt
       const strength=enabled&&visible?1-T.MathUtils.smoothstep(camera.position.y,680,1250):0
       uniforms.riverStrength.value=strength

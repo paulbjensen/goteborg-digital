@@ -1,4 +1,21 @@
 <script lang="ts">
+  import Photo from './Photo.svelte'
+  import {formats} from './photo'
+  let photo=$state(false),index=$state(0)
+  function togglePhoto(){
+    if(!city||loading||!s.active&&!photo)return
+    if(photo)city.closePhoto()
+    else city.openPhoto()
+    photo=!photo
+  }
+  function shortcut(e:KeyboardEvent){
+    if(e.repeat||e.ctrlKey||e.altKey||e.metaKey)return
+    if(e.code==='KeyP'||(photo&&e.code==='Escape')){
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      togglePhoto()
+    }
+  }
   import {shots,type TourState} from './tour'
   let tour=$state.raw<TourState|null>(null)
   import {loadTerrain} from './terrain'
@@ -22,16 +39,24 @@
   let twinOpen=$state(false)
   let details=$state(false),failed=$state(false),selected=$state(0)
   onMount(()=>{
+    window.addEventListener('keydown',shortcut,true)
     let alive=true
     loadTerrain().catch(e=>console.warn(e)).then(()=>{
       if(!alive)return
       try{city=world(canvas,v=>s=v,h=>hud=h,t=>tour=t)}catch(e){failed=true;console.error(e)}
     })
-    return ()=>{alive=false;city?.dispose()}
+    return ()=>{window.removeEventListener('keydown',shortcut,true);alive=false;city?.dispose()}
   })
 </script>
-<canvas bind:this={canvas} aria-label="Interactive 3D map of Gothenburg"></canvas>
-<header><svg width="32" height="32" viewBox="0 0 32 32" fill="#ff7240" aria-hidden="true"><path d="M1 22 11 4h7L8 22zM12 22 22 4h7L19 22zM1 25h29v4H1z"/></svg>Göteborg Digital</header>
+<div class:studio={photo} style:--ratio={formats[index].width/formats[index].height}>
+<canvas class:frame={photo} bind:this={canvas} aria-label="Interactive 3D map of Gothenburg"></canvas>
+{#if photo&&city}<Photo {city} bind:index close={togglePhoto}/>{/if}
+</div>
+<div hidden={photo}>
+<header><svg width="32" height="32" viewBox="0 0 32 32" fill="#ff7240" aria-hidden="true"><path d="M1 22 11 4h7L8 22zM12 22 22 4h7L19 22zM1 25h29v4H1z"/></svg>Göteborg Digital
+<button class="shutter" aria-label="Photo mode" title="Photo mode (P)" disabled={!city||loading||!s.active} onclick={togglePhoto}>
+<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 6h4l2-3h6l2 3h4q1 0 1 1v12q0 1-1 1H3q-1 0-1-1V7q0-1 1-1Z"/><circle cx="12" cy="13" r="4"/></svg>
+</button></header>
 <aside>
 <button title="Ground elevation at map centre (RH 2000) and rendering statistics" aria-expanded={details} onclick={()=>details=!details}><i class:warn={s.failed}></i>{!city?'Loading…':s.ground===null?'No height':s.ground.toFixed(1)+' m'} · {s.active} tiles　{s.fps} fps</button>
 {#if details}<div>{hud?'Ground beneath car':'Ground at centre'} · RH 2000<br/>{s.mb} MB map buffers<br/>{s.alt} m altitude<br/>{s.pending} requests<br/>{s.failed} unavailable</div>{/if}
@@ -91,7 +116,8 @@
   {/each}
 </nav>
 {/if}
-<footer><div>{tour?'← / → Change shot · Esc exit':hud?.watching?'Centralstationen → Backaplan · R replay · Esc exit':hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
+</div>
+<footer><div>{photo?'Drag to orbit · Right-drag to pan · Esc exit':tour?'← / → Change shot · Esc exit':hud?.watching?'Centralstationen → Backaplan · R replay · Esc exit':hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
 <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html">Göteborgs Stad</a> · <a href="https://opengeodata.goteborg.se/files/ortofoto/2021/ortofoto_2021.html">Ortofoto 2021</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <style>
 :global(body){font:14px Arial,sans-serif;background:#dae5eb;color:white;overflow:hidden}
@@ -150,4 +176,9 @@ progress{display:block;width:100%;height:7px;accent-color:#ff8456;margin:4px 0 1
 .take:hover{background:#ffa381}
 @media(max-width:820px){.watch{bottom:35px}article{bottom:104px}}
 @media(max-width:720px){.watchStart{bottom:106px;left:122px}}
+.shutter{display:grid;padding:5px;color:#ff9869}
+.studio{position:fixed;inset:0;background:#09151b;--space:calc(100dvh - 166px)}
+.studio :global(.frame){position:absolute;left:50%;top:calc(54px + var(--space)/2);transform:translate(-50%,-50%);width:min(100vw,calc(var(--space)*var(--ratio)));height:min(calc(100vw / var(--ratio)),var(--space))}
+@media(max-width:760px){.studio{--space:calc(100dvh - 220px)}}
+@media(max-width:450px){.shutter{position:fixed;right:8px;bottom:165px;background:#11232bf5;padding:11px}}
 </style>

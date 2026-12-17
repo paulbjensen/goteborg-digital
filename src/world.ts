@@ -1,3 +1,4 @@
+import {stillCamera,formats,photoFov,encodePhoto} from './photo'
 import {cityTour,type TourState} from './tour'
 import {photography} from './photography'
 import {roadMirror,surfaceState,type Finish} from './weatherSurface'
@@ -38,7 +39,8 @@ export function nearby(x:number,z:number,r:number){
 
 export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h:HUD|null)=>void,showTour:(s:TourState|null)=>void=()=>{}){
   const gl=new T.WebGLRenderer({canvas,antialias:true})
-  gl.setPixelRatio(Math.min(devicePixelRatio,1.6))
+  const pixelRatio=Math.min(devicePixelRatio,1.6)
+  gl.setPixelRatio(pixelRatio)
   gl.toneMapping=T.ACESFilmicToneMapping
   gl.shadowMap.type=T.PCFShadowMap
   gl.localClippingEnabled=true
@@ -92,8 +94,11 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   controls.maxDistance=2380
   controls.maxPolarAngle=1.49
   controls.maxTargetRadius=14500
+  let still:ReturnType<typeof stillCamera>|undefined
+  let capture:{resolve:(blob:Blob|PromiseLike<Blob>)=>void,reject:(reason:unknown)=>void}|undefined
+  let photoExposure=0
   const resize=()=>{
-    gl.setSize(innerWidth,innerHeight,false)
+    if(!still)gl.setDrawingBufferSize(innerWidth,innerHeight,pixelRatio)
     camera.aspect=innerWidth/innerHeight
     camera.updateProjectionMatrix()
   }
@@ -130,7 +135,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   }
   const anchor=new T.Vector3(Infinity,0,0)
   function stream(){
-    const t=controls.target,range=camera.position.distanceTo(t)
+    const t=still?.orbit.target??controls.target,range=(still?.camera??camera).position.distanceTo(t)
     for(const site of citySites.children){
       const visible=site.position.distanceTo(t)<(site.userData.near?1750:4500)&&(!site.userData.near||range<1600)
       if(site.visible!==visible)shadow()
@@ -197,6 +202,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     shadow()
   }
   function keyboard(e:KeyboardEvent){
+    if(still)return
     if(tour){
       if(e.type!=='keydown'||e.repeat)return
       if(e.code==='Escape')stopTour()
@@ -211,7 +217,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       return
     }
     if(!driving)return
-    if(e.code==='Escape')end()
+    if(e.code==='Escape'&&e.type==='keydown')end()
     else driver?.key(e)
   }
   const clear=()=>driver?.clear()
@@ -220,20 +226,34 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   window.addEventListener('blur',clear)
   let flight:T.Vector3|undefined
   controls.addEventListener('start',()=>flight=undefined)
+  function closePhoto(){
+    if(!still)return
+    still.orbit.dispose()
+    canvas.style.touchAction='none'
+    still=undefined
+    capture?.reject(Error('Photo closed'))
+    capture=undefined
+    photoExposure=0
+    controls.enabled=!tour&&!driving
+    resize()
+    stream()
+  }
+  let hud:HUD|undefined
   let last=0,start=0,frames=0,prev=0
   gl.setAnimationLoop(time=>{
     const dt=Math.min(.1,(time-prev)/1000)
     prev=time
-    if(flight){
+    if(!still&&flight){
       flight.y=groundAt(flight.x,flight.z)
       const delta=flight.clone().sub(controls.target).multiplyScalar(1-Math.exp(-dt*5))
       controls.target.add(delta)
       camera.position.add(delta)
       if(controls.target.distanceTo(flight)<.2)flight=undefined
     }
-    const hud=driving&&driver?driver.advance(dt,camera,controls.target,moving&&!observing?life.time:undefined):undefined
+    if(!still)hud=driving&&driver?driver.advance(dt,camera,controls.target,moving&&!observing?life.time:undefined):undefined
     beam.set(hud?.distance??-100,hud?.offset??0,hud?.angle??0)
-    if(tour)tour.advance(dt)
+    if(still)still.orbit.update()
+    else if(tour)tour.advance(dt)
     else if(hud)display(hud)
     else{
       controls.update()
@@ -243,22 +263,30 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       camera.position.y+=correction
       camera.position.y=Math.max(camera.position.y,groundAt(camera.position.x,camera.position.z)+6)
     }
-    if(moving&&!observing&&!hud?.paused)life.update(dt,hud)
-    if(!driving)layers.scale(camera.position.distanceTo(controls.target))
-    forest.wind.value+=dt*(forest.snow.value?1.55:1)
-    sky.update(dt,camera.position.distanceTo(controls.target),camera.position)
-    if(!last||time-last>100||(tour&&controls.target.distanceTo(anchor)>80)){stream();last=time}
-    camera.updateMatrixWorld()
-    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    if(!still&&moving&&!observing&&!hud?.paused)life.update(dt,hud)
+    const view=still?.camera??camera,focus=still?.orbit.target??controls.target,tick=still?0:dt
+    const baseExposure=gl.toneMappingExposure
+    gl.toneMappingExposure=baseExposure*2**photoExposure
+    if(!driving)layers.scale(view.position.distanceTo(focus))
+    forest.wind.value+=tick*(forest.snow.value?1.55:1)
+    sky.update(tick,view.position.distanceTo(focus),view.position)
+    if(!last||time-last>100||(tour&&focus.distanceTo(anchor)>80)){stream();last=time}
+    view.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
     const waterVisible=wanted.some(p=>{
       const box=cache.get(p.key)?.water
       return box&&!box.isEmpty()&&frustum.intersectsBox(box)
     })
     river.uniforms.riverWakes.value=life.root.visible?life.wakes:idleWakes
-    river.update(dt,gl,scene,camera,waterVisible)
-    mirror.update(dt,gl,scene,camera,deck,coverage.x?hud?.distance:undefined)
-    if(lens)lens.render(scene,camera)
-    else gl.render(scene,camera)
+    river.update(dt,gl,scene,view,waterVisible,!!still)
+    mirror.update(dt,gl,scene,view,deck,coverage.x?hud?.distance:undefined)
+    if(lens)lens.render(scene,view)
+    else gl.render(scene,view)
+    gl.toneMappingExposure=baseExposure
+    if(capture){
+      try{capture.resolve(encodePhoto(canvas))}catch(error){capture.reject(error)}
+      capture=undefined
+    }
     frames++
     if(time-start>450){
       report({ground:elevation(controls.target.x,controls.target.z),fps:Math.round(1000*frames/(time-start)),alt:Math.round(camera.position.y),
@@ -269,6 +297,29 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
   })
   return {
+    openPhoto(){
+      if(still)return
+      clear()
+      controls.enabled=false
+      still=stillCamera(camera,controls.target,canvas)
+    },
+    configurePhoto(index:number,zoom:number,exposure:number){
+      if(!still)return
+      const {width,height}=formats[index]
+      if(canvas.width!==width||canvas.height!==height)gl.setDrawingBufferSize(width,height,1)
+      still.camera.aspect=width/height
+      still.camera.fov=photoFov(camera.fov,still.camera.aspect,zoom)
+      still.camera.updateProjectionMatrix()
+      photoExposure=exposure
+    },
+    resetPhoto(){still?.reset()},
+    closePhoto,
+    capturePhoto(){
+      return new Promise<Blob>((resolve,reject)=>{
+        if(!still||capture)return reject(Error('Camera unavailable'))
+        capture={resolve,reject}
+      })
+    },
     conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);weatherState=conditions(mode,weather);settle();shadow()},
     supportsPhoto,
     photographic(on:boolean){
@@ -343,6 +394,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     north(){camera.position.set(controls.target.x,controls.target.y+controls.getDistance()*.99,controls.target.z+controls.getDistance()*.14)},
     retry(){errors.clear();remote=undefined},
     dispose(){
+      still?.orbit.dispose()
+      capture?.reject(Error('Disposed'))
       alive=false
       lens?.dispose()
       driver?.dispose()

@@ -133,3 +133,9 @@ Choose **Watch drive** beside City tour to follow the Polestar 2 from Centralsta
 **Pause** holds the car, camera and simulated traffic. **Replay** or **R** returns the car to the start, keeping the current city clock. **Take over** switches to manual chase view at the current position and speed. **End drive** or **Esc** returns to the map.
 
 The demonstration stays in the right lane and slows for curves and simulated traffic signals, with a 50 km/h cruise limit. Turning City activity off also disables signal stops. Other vehicles follow their own lane. There is no obstacle detection and foreground objects such as bridge towers can briefly pass in front of the camera.
+
+## Phase 16 · Photo mode
+
+Click the camera beside Göteborg Digital or press **P** while exploring, touring or driving. The simulation pauses while a separate camera lets you drag to orbit, right-drag to pan and scroll to move closer. Set the crop, lens zoom and exposure. **Grid** overlays a thirds guide. **Reset** returns to the original viewpoint and neutral exposure. **Esc** or **P** leaves the camera and restores the previous mode.
+
+**Save PNG** exports the scene with attribution, without the guide or interface. Landscape is 1920 × 1080, portrait 1080 × 1920, square 1440 × 1440 and classic 1600 × 1200. **Last PNG** lets you download the most recent image again before you exit. Give map tiles time to load after moving the camera.
