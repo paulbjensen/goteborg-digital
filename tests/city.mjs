@@ -1,9 +1,10 @@
+import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -73,7 +74,7 @@ test('Landmark batches are finite and shortcuts focus the corresponding towers',
    assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
    assert.ok(mesh.instanceColor.array.every(Number.isFinite))
  }
- for(const [name,lat,lon] of places.slice(5)){
+ for(const [name,lat,lon] of places.slice(5,7)){
    const tower=sites.getObjectByName(name)
    assert.ok(tower.position.distanceTo(project(lat,lon))<15)
  }
@@ -125,4 +126,35 @@ test('Gothenburg solar angle, precipitation and offline weather fallback',()=>{
  assert.throws(()=>parseWeather({current:{}}))
  assert.equal(conditions('Rain').wet,true)
  assert.equal(conditions('Daylight',w).wet,false)
+})
+
+test('Municipal elevation grid distinguishes the harbour from Ramberget and joins across tiles',()=>{
+ const bytes=gunzipSync(readFileSync('public/terrain.bin.gz'))
+ installTerrain(new Int16Array(bytes.buffer,bytes.byteOffset,bytes.byteLength/2))
+ const hill=project(...places[7].slice(1))
+ assert.ok(elevation(hill.x,hill.z)>75)
+ assert.ok(elevation(0,0)!==null&&Math.abs(elevation(0,0))<10)
+ assert.equal(elevation(30000,0),null)
+ const tiles=[8735,8736].map(i=>buildTile(readFileSync('public/tiles/'+i+'-4959.pbf'),i,4959))
+ const [a,b]=tiles.map(t=>t.root.getObjectByName('RH 2000 terrain').geometry.attributes)
+ for(let row=0;row<=divisions;row++){
+   const k=row*(divisions+1)
+   for(const key of ['position','normal'])for(const axis of ['getX','getY','getZ'])
+     assert.equal(a[key][axis](k+divisions),b[key][axis](k))
+ }
+ const p=b.position
+ for(let k=0;k<p.count;k+=13)
+   assert.ok(Math.abs(groundAt(p.getX(k),p.getZ(k))-p.getY(k))<.001)
+ for(const tile of tiles)tile.dispose()
+})
+test('Surveyed drive profile clears both edges of the road and retains the lift span',()=>{
+ assert.equal(frame(span).point.y,14.59)
+ for(let d=0;d<=length;d++){
+   const f=frame(d)
+   assert.ok(Math.abs(f.forward.y)<.1)
+   for(const x of [-4.65,-2,0,2,4.65]){
+     const p=f.at(x)
+     assert.ok(p.y>groundAt(p.x,p.z),'Terrain intersects road at '+d+' m')
+   }
+ }
 })

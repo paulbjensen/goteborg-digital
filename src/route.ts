@@ -1,3 +1,4 @@
+import {groundAt,terrainVersion} from './terrain'
 import * as T from 'three'
 
 // Northbound carriageway sampled from the bundled OSM transportation lines.
@@ -27,13 +28,44 @@ function nearest(x:number,z:number){
   return at
 }
 export const span=nearest(-242,-436)
-export function position(d:number){
+function centre(d:number){
   // Extend the asphalt past both stops so the entire car sits on the road.
   const at=clamp(d,0,length)
   const p=curve.getPointAt(at/length)
   if(d!==at)p.addScaledVector(curve.getTangentAt(at/length),d-at)
-  // Approximate ramp and lift span. The approaches meet the base map at grade.
-  p.y=.59+14*(1-T.MathUtils.smoothstep(Math.abs(d-span),24,317))
+  return p
+}
+
+// The survey records bare earth, including the river under the lift span.
+// Build a continuous road profile once, sharing it with cars and street furniture.
+let version=0
+let heights:Float64Array
+const margin=20
+function profile(){
+  const raw=new Float64Array(Math.ceil(length)+2*margin+1)
+  for(let i=0;i<raw.length;i++){
+    const d=i-margin,p=centre(d),dir=centre(d+1).sub(centre(d-1)).normalize()
+    let h=groundAt(p.x,p.z)
+    for(const x of [-4.65,4.65])h=Math.max(h,groundAt(p.x+x*dir.z,p.z-x*dir.x))
+    raw[i]=T.MathUtils.lerp(14,h,T.MathUtils.smoothstep(Math.abs(d-span),24,317))
+  }
+  // Limit approach grades and smooth the transitions between DEM triangles.
+  for(let i=1;i<raw.length;i++)raw[i]=Math.max(raw[i],raw[i-1]-.09)
+  for(let i=raw.length-2;i>=0;i--)raw[i]=Math.max(raw[i],raw[i+1]-.09)
+  heights=raw.map((_,i)=>{
+    let sum=0
+    for(let k=-7;k<=7;k++)sum+=raw[clamp(i+k,0,raw.length-1)]*(8-Math.abs(k))
+    return sum/64
+  })
+  version=terrainVersion
+}
+export function position(d:number){
+  const p=centre(d)
+  if(version!==terrainVersion)profile()
+  if(heights){
+    const t=clamp(d+margin,0,heights.length-1)
+    p.y=.59+T.MathUtils.lerp(heights[Math.floor(t)],heights[Math.ceil(t)],t%1)
+  }else p.y=.59+14*(1-T.MathUtils.smoothstep(Math.abs(d-span),24,317))
   return p
 }
 export function frame(d:number){

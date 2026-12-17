@@ -31,10 +31,6 @@ export function finish(material:T.MeshLambertMaterial,night={value:0}){
         vec3 avg=mix(diffuseColor.rgb,vec3(.155,.225,.29),glass?.7:.33);
         diffuseColor.rgb=mix(avg,mix(wall,glazing,pane),detail);
         diffuseColor.rgb*=.72+.28*smoothstep(0.,6.,vCity.y);
-      }else if(style>3.5&&style<4.5){
-        vec2 p=vCity.xz;
-        float waves=sin(p.x*.62+p.y*1.6+sin(p.x*.24)*2.)+sin(p.x*1.3+p.y*3.4);
-        diffuseColor.rgb*=1.+.07*waves*(1.-smoothstep(.035,.18,max(pixel.x,pixel.y)));
       }else if(style>4.5){
         diffuseColor.rgb*=1.-.24*(1.-smoothstep(0.,.04+pixel.x,min(grid.x,1.-grid.x)))*detail;
       }

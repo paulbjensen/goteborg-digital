@@ -1,3 +1,4 @@
+import {elevation,groundAt} from './terrain'
 import {overlay} from './overlay'
 import {baseline,type Snapshot} from './feeds'
 import {mobility} from './mobility'
@@ -17,9 +18,10 @@ export const places=[
   ['Lindholmen',57.7068,11.9389],
   ['Eriksberg',57.7021,11.9115],
   ['Lilla Bommen',57.713376,11.967513],
-  ['Karlatornet',57.70985,11.9393]
+  ['Karlatornet',57.70985,11.9393],
+  ['Ramberget',57.714418,11.936474]
 ] as const
-export type Stats={fps:number,active:number,pending:number,failed:number,mb:number,alt:number}
+export type Stats={fps:number,active:number,pending:number,failed:number,mb:number,alt:number,ground:number|null}
 export function nearby(x:number,z:number,r:number){
   const tx=Math.floor(ox+x/size),ty=Math.floor(oy+z/size)
   const tiles=[]
@@ -38,6 +40,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   scene.background=new T.Color(0xdce9ee)
   const fog=scene.fog=new T.Fog(0xdce9ee,780,2600)
   const ground=new T.Mesh(new T.PlaneGeometry(50000,50000),new T.MeshLambertMaterial({color:0xbfc4bb}))
+  ground.position.y=-35
   ground.rotation.x=-Math.PI/2
   ground.receiveShadow=true
   const sun=new T.DirectionalLight(0xffeed7,2.25)
@@ -173,6 +176,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     const dt=Math.min(.1,(time-prev)/1000)
     prev=time
     if(flight){
+      flight.y=groundAt(flight.x,flight.z)
       const delta=flight.clone().sub(controls.target).multiplyScalar(1-Math.exp(-dt*5))
       controls.target.add(delta)
       camera.position.add(delta)
@@ -180,7 +184,14 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
     const hud=driving&&driver?driver.advance(dt,camera,controls.target):undefined
     if(hud)display(hud)
-    else controls.update()
+    else{
+      controls.update()
+      const t=controls.target
+      const correction=groundAt(t.x,t.z)-t.y
+      t.y+=correction
+      camera.position.y+=correction
+      camera.position.y=Math.max(camera.position.y,groundAt(camera.position.x,camera.position.z)+6)
+    }
     if(moving&&!observing)life.update(dt,hud)
     if(!driving)layers.scale(camera.position.distanceTo(controls.target))
     sky.update(dt,camera.position.distanceTo(controls.target))
@@ -188,7 +199,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     gl.render(scene,camera)
     frames++
     if(time-start>450){
-      report({fps:Math.round(1000*frames/(time-start)),alt:Math.round(camera.position.y),
+      report({ground:elevation(controls.target.x,controls.target.z),fps:Math.round(1000*frames/(time-start)),alt:Math.round(camera.position.y),
         active:wanted.filter(p=>cache.has(p.key)).length,pending:pending.size,
         failed:wanted.filter(p=>errors.has(p.key)).length,
         mb:Math.round([...cache.values()].reduce((s,t)=>s+t.memory,0)/1048576)})
@@ -237,7 +248,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       const diff=camera.position.clone().sub(controls.target).multiplyScalar(factor)
       camera.position.copy(controls.target).add(diff)
     },
-    north(){camera.position.set(controls.target.x,controls.getDistance()*.99,controls.target.z+controls.getDistance()*.14)},
+    north(){camera.position.set(controls.target.x,controls.target.y+controls.getDistance()*.99,controls.target.z+controls.getDistance()*.14)},
     retry(){errors.clear();remote=undefined},
     dispose(){
       alive=false

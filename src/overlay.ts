@@ -1,3 +1,4 @@
+import {groundAt} from './terrain'
 import * as T from 'three'
 import {project} from './tiles'
 import type {Pin} from './feeds'
@@ -21,7 +22,8 @@ export function overlay(){
     pins.count=Math.min(points.length,pins.instanceMatrix.count)
     points.slice(0,pins.count).forEach((p,i)=>{
       const r=p.kind==='transit'?radius*.55:radius
-      transform.position.copy(project(p.lat,p.lon)).y=r*1.65
+      transform.position.copy(project(p.lat,p.lon))
+      transform.position.y=groundAt(transform.position.x,transform.position.z)+r*1.65
       transform.scale.set(r,r*1.65,r)
       transform.updateMatrix()
       pins.setMatrixAt(i,transform.matrix)
@@ -36,7 +38,7 @@ export function overlay(){
       blocks.count=Math.min(100,data.length)
       for(let i=0;i<blocks.count;i++){
         const {x,z,height}=data[i]
-        transform.position.set(x,height/2,z)
+        transform.position.set(x,height/2+groundAt(x,z),z)
         transform.scale.set(30,height,30)
         transform.updateMatrix()
         blocks.setMatrixAt(i,transform.matrix)

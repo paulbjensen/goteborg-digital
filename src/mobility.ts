@@ -1,3 +1,4 @@
+import {groundAt} from './terrain'
 import * as T from 'three'
 import {frame,length,span} from './route'
 
@@ -123,7 +124,7 @@ export function mobility(){
     ferries.forEach(([x,a,b],i)=>{
       const u=(t/(i?160:94)+i*.35)%1
       const z=a+(b-a)*(.5-.5*Math.cos(u*2*Math.PI))
-      pose.makeTranslation(x,.33,z)
+      pose.makeTranslation(x,groundAt(x,z)-.15,z)
       box(0,.78,0,8.5,1.6,25,0x224e69)
       box(0,1.8,0,8.7,.56,25.2,0xf5c556)
       box(0,3.1,0,7.7,2.3,18,pale)

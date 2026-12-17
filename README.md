@@ -11,7 +11,7 @@ Drag to orbit, right-drag to pan and scroll to zoom. Select a district to fly th
 ## Map pipeline
 
 - `src/tiles.ts` reads vector tile features and projects them to local metres. The origin is 57.711015 N, 11.971882 E. X points east and Z south.
-- `src/geometry.ts` triangulates footprints with courtyards, extrudes buildings and batches meshes. Near tiles add smaller buildings and minor transport lines.
+- `src/geometry.ts` triangulates footprints with courtyards, extrudes buildings and batches meshes. Near tiles add smaller buildings and trees.
 - `src/world.ts` chooses a 3×3 or 5×5 window around the orbit target at zoom 14. It prioritises nearby tiles, cancels obsolete requests and retains up to 32 decoded tiles. It uses two visibility bands on the same vector data. A future 3D Tiles layer could supply progressively refined landmark models.
 - The first nine vector tiles in `public/tiles` come from [OpenFreeMap](https://openfreemap.org/) snapshot 20261214_190122_pt at z14, x8735–8737 and y4958–4960. Additional tiles require network access. The live data may differ at the snapshot boundary. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0, using the [OpenMapTiles](https://openmaptiles.org/) schema. Keep the attribution visible.
 
@@ -21,7 +21,7 @@ Select **Test drive → Backaplan** to load the showroom’s Polestar 2 on deman
 
 The spline in `src/route.ts` follows samples from the bundled OSM transport layer. The same distance and local frame drive the road mesh, car, wheels and cameras. Steering assistance follows bends and reduces the 60 km/h maximum on tight curves. Kerbs constrain lateral travel. This is a guided drive without branching or general building collisions.
 
-The raised bridge, ramps, lane layout and widths are illustrative. The surrounding map uses flat ground, schematic transport lines and flat roofs. Missing heights default to 12 m. Tunnels are omitted. Use for visual exploration only.
+The raised bridge, ramps, lane layout and widths are illustrative. The surrounding map uses surveyed relief, schematic transport lines and flat roofs. Missing building heights default to 12 m. Tunnels are omitted. Use for visual exploration only.
 
 ## Phase 3 · A recognisable Gothenburg
 
@@ -49,3 +49,21 @@ Use **City data** in map mode. Simulated activity pauses until the panel closes.
 - **Proposal** places 30 m square blocks from 10 to 250 m tall at the map centre. Up to 100 blocks persist in local storage on this origin. Undo removes the most recent block. These are exploratory designs without parcel, terrain or zoning checks.
 
 The Node middleware in server/twin.ts runs under both npm run dev and npm run preview. Static dist hosting alone lacks the three server feeds and archive. Production hosting needs an equivalent same-origin /api/twin service with persistent storage. Weather, the bundled map and proposals can run separately.
+
+
+## Terrain and elevation
+
+Choose **Ramberget** and orbit at a low angle to see the slopes. The top-right readout gives the estimated ground height at the orange centre point, in metres relative to RH 2000. In drive mode it samples beneath the vehicle, including the ground or water beneath a bridge. Click it for camera altitude. **No height** indicates missing survey coverage or a failed grid load. The map then falls back to flat terrain with a short transition at survey edges.
+
+The bundled grid uses [Göteborgs Stad Höjdmodell 2022](https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html) ([product description](https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022_en.pdf), CC0). Four 10 km squares cover the central area, with gaps outside the municipal survey. The source is airborne laser ground data on a 0.5 m grid in SWEREF 99 12 00. To rebuild with Python 3 and numpy, pyproj, tifffile and imagecodecs installed, run the following from the project root.
+
+```sh
+mkdir -p .city-data/dem
+for id in 639_14 639_15 640_14 640_15; do
+  file="hojdmodell_2022_${id}.zip"
+  curl -fL -o ".city-data/dem/$file" "https://opengeodata.goteborg.se/downloads/hojdmodell/2022/$file"
+done
+python3 scripts/terrain.py .city-data/dem
+```
+
+The converter samples a neighbourhood median every ~10.2 m and stores signed little-endian decimetres in a gzip-compressed 2049 × 2049 grid, starting at tile 8729/4951 at zoom 14. Rows run north to south. The missing value is -32768. The viewer fetches it once and streams the meshes with the vector tiles. Adjacent tiles share heights and normals. Buildings use level roofs and extended foundations. The driving lane uses a smoothed grade with a separate bridge profile. Other streets, parks and water are draped on the terrain. Shorelines, steep cuts and changes since 2022 are approximate. This is a visualisation, unsuitable for engineering or flood modelling.

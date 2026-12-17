@@ -1,3 +1,4 @@
+import {groundAt} from './terrain'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {position,length,frame} from './route'
@@ -41,7 +42,7 @@ export function plantings(map:CityMap,west:number,north:number,size:number){
         const X=x+rand()*step,Z=z+rand()*step
         if(X<west||X>=west+size||Z<north||Z>=north+size||blocked.has(key(X,Z)))continue
         if(!inside(X,Z,rings[0])||rings.slice(1).some(r=>inside(X,Z,r)))continue
-        sites.push(new T.Vector3(X,.18,Z))
+        sites.push(new T.Vector3(X,groundAt(X,Z)-.12,Z))
         reserve(X,Z)
       }
   }

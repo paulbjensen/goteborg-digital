@@ -1,4 +1,5 @@
 <script lang="ts">
+  import {loadTerrain} from './terrain'
   import Twin from './Twin.svelte'
   import CityControls from './CityControls.svelte'
   import {onMount} from 'svelte'
@@ -15,19 +16,23 @@
   }
   let canvas:HTMLCanvasElement
   let city=$state<ReturnType<typeof world>>()!
-  let s=$state<Stats>({active:0,fps:0,mb:0,failed:0,pending:0,alt:0})
+  let s=$state<Stats>({active:0,fps:0,mb:0,failed:0,pending:0,alt:0,ground:null})
   let twinOpen=$state(false)
   let details=$state(false),failed=$state(false),selected=$state(0)
   onMount(()=>{
-    try{city=world(canvas,v=>s=v,h=>hud=h)}catch(e){failed=true;console.error(e)}
-    return ()=>city?.dispose()
+    let alive=true
+    loadTerrain().catch(e=>console.warn(e)).then(()=>{
+      if(!alive)return
+      try{city=world(canvas,v=>s=v,h=>hud=h)}catch(e){failed=true;console.error(e)}
+    })
+    return ()=>{alive=false;city?.dispose()}
   })
 </script>
 <canvas bind:this={canvas} aria-label="Interactive 3D map of Gothenburg"></canvas>
 <header><svg width="32" height="32" viewBox="0 0 32 32" fill="#ff7240" aria-hidden="true"><path d="M1 22 11 4h7L8 22zM12 22 22 4h7L19 22zM1 25h29v4H1z"/></svg>Göteborg Digital</header>
 <aside>
-<button aria-expanded={details} onclick={()=>details=!details}><i class:warn={s.failed}></i>{s.active} tiles　{s.fps} fps</button>
-{#if details}<div>{s.mb} MB geometry<br/>{s.alt} m altitude<br/>{s.pending} requests<br/>{s.failed} unavailable</div>{/if}
+<button title="Ground elevation at map centre (RH 2000) and rendering statistics" aria-expanded={details} onclick={()=>details=!details}><i class:warn={s.failed}></i>{!city?'Loading…':s.ground===null?'No height':s.ground.toFixed(1)+' m'} · {s.active} tiles　{s.fps} fps</button>
+{#if details}<div>{hud?'Ground beneath car':'Ground at centre'} · RH 2000<br/>{s.mb} MB map buffers<br/>{s.alt} m altitude<br/>{s.pending} requests<br/>{s.failed} unavailable</div>{/if}
 {#if s.failed}<button onclick={()=>city?.retry()}>Retry missing tiles</button>{/if}
 </aside>
 {#if city}
@@ -45,7 +50,7 @@
     <progress max={length} value={hud.distance} aria-label="Route progress"></progress>
     {hud.contact?'Kerb · steer away':Math.ceil(length-hud.distance)+' m to Backaplan'}
   </article>
-{:else}
+{:else if city}
   <button class="start" disabled={failed||loading||!s.active} onclick={drive}>
     {loading?'Loading Polestar 2…':error?'Retry drive':'Test drive → Backaplan'}
   </button>
@@ -61,7 +66,7 @@
 </nav>
 {/if}
 <footer><div>{hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
-<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
+<a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html">Göteborgs Stad</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <style>
 :global(body){font:14px Arial,sans-serif;background:#dae5eb;color:white;overflow:hidden}
 canvas{width:100vw;height:100dvh;display:block}
@@ -85,7 +90,7 @@ footer{position:fixed;bottom:0;left:0;right:0;background:#ffffffdf;color:#243942
 footer div{float:left}
 footer{text-align:right}
 a{color:inherit}
-@media(max-width:720px){header{font-size:16px;left:8px;top:8px;padding:7px;gap:5px}aside{right:8px;top:8px}footer div{display:none}footer{font-size:10px;text-align:center}nav{bottom:35px}button{padding:13px 10px}section{right:8px}}
+@media(max-width:720px){header{font-size:16px;left:8px;top:8px;padding:7px;gap:5px}aside{right:8px;top:8px;font-size:10px}footer div{display:none}footer{font-size:10px;text-align:center}nav{bottom:35px}button{padding:13px 10px}section{right:8px}}
 .start,.exit,article{position:fixed;left:20px;top:86px;background:#11232bf5;box-shadow:0 6px 24px #102e4330}
 .start{background:#ff8456;color:#12242c;font-weight:bold}
 .start:hover{background:#ffa381}
@@ -95,4 +100,5 @@ article div{color:#ffd4bd}
 article b{font-size:44px;font-weight:400}
 progress{display:block;width:100%;height:7px;accent-color:#ff8456;margin:4px 0 10px}
 @media(max-width:720px){.start,.exit{top:64px;left:8px}article{left:8px;bottom:35px}}
+@media(max-width:420px){header{font-size:14px}header svg{width:24px;height:24px}aside button{padding:12px 6px}footer{font-size:9px}}
 </style>

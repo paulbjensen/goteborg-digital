@@ -1,3 +1,4 @@
+import {groundAt} from './terrain'
 import * as T from 'three'
 import {frame,span} from './route'
 
@@ -6,7 +7,7 @@ import {frame,span} from './route'
 export function landmarks(){
   const root=new T.Group()
   const red=0xc33428,cream=0xeee9da,steel=0x40525e,glass=0x497184
-  function site(name:string,x:number,z:number,yaw:number,near:boolean){
+  function site(name:string,x:number,z:number,yaw:number,near:boolean,level=groundAt(x,z)){
     const matrices:T.Matrix4[]=[],colors:T.Color[]=[]
     function box(u:number,y:number,v:number,w:number,h:number,d:number,c:number,angle=0){
       const m=new T.Matrix4().makeRotationY(angle)
@@ -16,7 +17,7 @@ export function landmarks(){
     function finish(){
       const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),matrices.length)
       mesh.name=name
-      mesh.position.set(x,0,z)
+      mesh.position.set(x,level,z)
       mesh.rotation.y=yaw
       mesh.userData.near=near
       matrices.forEach((m,i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,colors[i])})
@@ -77,7 +78,7 @@ export function landmarks(){
   }
   // Mooring rings, pontoons and yachts inside the sheltered harbour.
   {
-    const {box,finish}=site('Lilla Bommen marina',-372,-162,.31,true)
+    const {box,finish}=site('Lilla Bommen marina',-372,-162,.31,true,0)
     box(0,.63,80,2,.75,160,0x918773)
     for(let v=5;v<160;v+=10)box(0,1.3,v,.47,.77,.47,steel)
     for(const v of [32,73,114]){
@@ -94,7 +95,7 @@ export function landmarks(){
     finish()
   }
   {
-    const {box,finish}=site('Hisingsbron · tramway',-242,-436,0,true)
+    const {box,finish}=site('Hisingsbron · tramway',-242,-436,0,true,0)
     function add(d:number,x:number,h:number,w:number,y:number,l:number,c:number){
       const f=frame(d),p=f.at(x,h)
       box(p.x+242,p.y,p.z+436,w,y,l,c,Math.atan2(f.forward.x,f.forward.z))
@@ -116,7 +117,7 @@ export function landmarks(){
     finish()
   }
   {
-    const {box,finish}=site('Centralstationen · streetscape',0,0,0,true)
+    const {box,finish}=site('Centralstationen · streetscape',0,0,0,true,0)
     function add(d:number,x:number,h:number,w:number,y:number,l:number,c:number){
       const f=frame(d),p=f.at(x,h)
       box(p.x,p.y,p.z,w,y,l,c,Math.atan2(f.forward.x,f.forward.z))
