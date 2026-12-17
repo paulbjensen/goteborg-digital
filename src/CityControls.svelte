@@ -3,7 +3,7 @@
   import {presets,fetchWeather,type Weather,type Preset} from './climate'
   import type {world} from './world'
   let {city,observing}:{city:ReturnType<typeof world>,observing:boolean}=$props()
-  let open=$state(false),photos=$state(true),moving=$state(true),mode=$state<Preset>('Daylight')
+  let open=$state(false),reflections=$state(true),photos=$state(true),moving=$state(true),mode=$state<Preset>('Daylight')
   let clock=$state(''),status=$state(''),weather=$state<Weather>()
   let refresh:number,minute:number,request:AbortController|undefined
   const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'})
@@ -56,6 +56,8 @@
       <small>Simulated traffic, people and transit</small>{/if}
       <label class="photo"><input type="checkbox" checked={photos} onchange={e=>{photos=e.currentTarget.checked;city.imagery(photos)}}/>Aerial imagery</label>
       <small>Central Göteborg · April 2021</small>
+      <label class="photo"><input type="checkbox" checked={reflections} onchange={e=>{reflections=e.currentTarget.checked;city.reflections(reflections)}}/>Water reflections</label>
+      <small>Reflect the skyline and bridge</small>
       <div class="choices">
         {#each presets as p}
           <button aria-pressed={mode===p} onclick={()=>choose(p)}>{p}</button>

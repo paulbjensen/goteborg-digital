@@ -2,9 +2,10 @@ import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
+import {PerspectiveCamera,Scene,Vector3} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -187,4 +188,40 @@ test('Lighting presets distinguish east dawn, west sunset and twilight',()=>{
  assert.equal(conditions('Night').warm,0)
  assert.ok(conditions('Rain').cloud>conditions('Daylight').cloud)
  assert.ok(conditions('Snow').snowy)
+})
+
+test('Reflected skyline meets its image on the harbour plane',()=>{
+ const camera=new PerspectiveCamera(42,1.6,1,4000),mirror=new PerspectiveCamera()
+ camera.position.set(213,60,-309)
+ camera.lookAt(-242,0,-436)
+ mirrorView(camera,mirror)
+ for(const y of [0,18,80]){
+  const a=new Vector3(-275,y,-410).project(mirror)
+  const b=new Vector3(-275,-y,-410).project(camera)
+  assert.ok(Math.abs(a.x+b.x)<1e-6&&Math.abs(a.y-b.y)<1e-6)
+ }
+})
+
+test('Harbour skips hidden, high, disabled and redundant captures',()=>{
+ const river=harbour(),camera=new PerspectiveCamera(),scene=new Scene()
+ let renders=0,target=null
+ const renderer={domElement:{width:1600,height:900},getRenderTarget:()=>target,
+  setRenderTarget:t=>target=t,render:()=>{renders++;assert.ok(target.width<=896)}}
+ const tick=(visible=true)=>river.update(.01,renderer,scene,camera,visible)
+ tick(false)
+ camera.position.y=1400
+ tick()
+ assert.equal(renders,0)
+ camera.position.y=45
+ tick();tick()
+ assert.equal(renders,1)
+ assert.equal(target,null)
+ river.set('Rain')
+ tick()
+ assert.equal(river.uniforms.riverLight.value.w,1)
+ river.toggle(false)
+ tick()
+ assert.equal(renders,2)
+ assert.equal(river.uniforms.riverStrength.value,0)
+ river.dispose()
 })

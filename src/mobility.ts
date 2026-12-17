@@ -70,6 +70,7 @@ export function mobility(){
       box(s*w*.34,.77,-l/2,.36,.18,.035,braking?0xff3220:0xb02619,true)
     }
   }
+  const wakes=ferries.map(()=>new T.Vector3())
   function update(dt:number,driver?:{distance:number,offset:number}){
     t+=dt
     step(t,dt)
@@ -124,6 +125,7 @@ export function mobility(){
     ferries.forEach(([x,a,b],i)=>{
       const u=(t/(i?160:94)+i*.35)%1
       const z=a+(b-a)*(.5-.5*Math.cos(u*2*Math.PI))
+      wakes[i].set(x,z,Math.sin(u*2*Math.PI)*Math.sign(b-a))
       pose.makeTranslation(x,groundAt(x,z)-.15,z)
       box(0,.78,0,8.5,1.6,25,0x224e69)
       box(0,1.8,0,8.7,.56,25.2,0xf5c556)
@@ -141,7 +143,7 @@ export function mobility(){
   }
   const steel=0x72828c
   update(0)
-  return {root,update,dispose(){
+  return {root,wakes,update,dispose(){
     for(const batch of batches){batch.geometry.dispose();batch.material.dispose();batch.dispose()}
   }}
 }

@@ -2,11 +2,12 @@ import {roadFinish} from './ground'
 import * as T from 'three'
 import {frame,length,span} from './route'
 
-export function road(){
+export function road(night={value:0}){
   const group=new T.Group()
   const lanes:number[]=[],vertices:number[]=[],colors:number[]=[]
   const color=new T.Color()
   function quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,tone:number,lateral=99,right=99,at=0){
+    if(tone===0xf44028)lateral=right=101
     color.set(tone)
     for(const v of [a,b,c,a,c,d]){
       lanes.push(v===a||v===b?lateral:right,v===a||v===d?at:at+1)
@@ -51,6 +52,10 @@ export function road(){
   // and southbound deck extend towards the west of it.
   for(let d=span-275;d<span+275;d++){
     const a=frame(d),b=frame(d+1)
+    for(const x of [-4.84,26]){
+      quad(a.at(x,-.75),b.at(x,-.75),b.at(x,.08),a.at(x,.08),0x97a4ad)
+      quad(a.at(x,.08),b.at(x,.08),b.at(x,.32),a.at(x,.32),0xf4ead5,100,100)
+    }
     quad(a.at(4.9),b.at(4.9),b.at(26),a.at(26),0x72787b)
     for(const x of [7,8.45,11,12.45,24])quad(a.at(x,.04),b.at(x,.04),b.at(x+.11,.04),a.at(x+.11,.04),0xc7caca)
   }
@@ -67,7 +72,7 @@ export function road(){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  roadFinish(mesh.material)
+  roadFinish(mesh.material,night)
   mesh.receiveShadow=true
   group.add(mesh)
   return group

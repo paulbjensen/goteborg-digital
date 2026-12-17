@@ -1,3 +1,4 @@
+import {harbour} from './river'
 import {covered} from './ground'
 import {elevation,groundAt} from './terrain'
 import {overlay} from './overlay'
@@ -61,8 +62,13 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   scene.add(layers.root)
   let moving=true,observing=false,photos=true
   let snapshot:Snapshot|undefined
-  const citySites=landmarks(),deck=road()
+  const citySites=landmarks(),deck=road(night)
   scene.add(citySites,deck)
+  const river=harbour(),frustum=new T.Frustum(),vp=new T.Matrix4()
+  const idleWakes=river.uniforms.riverWakes.value
+  // Only reflect the skyline, bridge, transit, lights and sky. Terrain
+  // would obscure the reflected camera and sample its own render target.
+  for(const obj of [sun,fill,citySites,deck,life.root])obj.traverse(child=>child.layers.enable(1))
   camera.position.set(425,625,550)
   const controls=new OrbitControls(camera,canvas)
   controls.screenSpacePanning=false
@@ -99,7 +105,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       if(!res.ok)throw Error(String(res.status))
       const bytes=new Uint8Array(await res.arrayBuffer())
       if(!alive||controller.signal.aborted)return
-      const tile=buildTile(bytes,i,j,night)
+      const tile=buildTile(bytes,i,j,night,river.uniforms)
       cache.set(key,tile)
       scene.add(tile.root)
       shadow()
@@ -202,6 +208,14 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     if(!driving)layers.scale(camera.position.distanceTo(controls.target))
     sky.update(dt,camera.position.distanceTo(controls.target),camera.position)
     if(!last||time-last>100){stream();last=time}
+    camera.updateMatrixWorld()
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const waterVisible=wanted.some(p=>{
+      const box=cache.get(p.key)?.water
+      return box&&!box.isEmpty()&&frustum.intersectsBox(box)
+    })
+    river.uniforms.riverWakes.value=life.root.visible?life.wakes:idleWakes
+    river.update(dt,gl,scene,camera,waterVisible)
     gl.render(scene,camera)
     frames++
     if(time-start>450){
@@ -213,7 +227,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
   })
   return {
-    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);shadow()},
+    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);shadow()},
+    reflections(on:boolean){river.toggle(on)},
     imagery(on:boolean){photos=on;stream()},
     movement(on:boolean){moving=on;life.root.visible=on&&!observing},
     layers,
@@ -268,7 +283,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     dispose(){
       alive=false
       driver?.dispose()
-      layers.dispose();life.dispose();sky.dispose()
+      layers.dispose();life.dispose();sky.dispose();river.dispose()
       for(const obj of [...citySites.children,...deck.children]){
         const mesh=obj as T.Mesh<T.BufferGeometry,T.Material>
         if(mesh instanceof T.InstancedMesh)mesh.dispose()

@@ -58,6 +58,7 @@ export function atmosphere(scene:T.Scene,renderer:T.WebGLRenderer){
   dome.scale.setScalar(6000)
   dome.frustumCulled=false
   dome.renderOrder=999
+  dome.layers.enable(1)
   scene.add(dome)
   // Share the same diffuse sky and specular probe before, during and after driving.
   scene.environmentIntensity=.38

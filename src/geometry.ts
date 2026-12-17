@@ -1,3 +1,4 @@
+import type {RiverUniforms} from './river'
 import {groundAt,relief} from './terrain'
 import {architecture,finish} from './surfaces'
 import {plantings} from './trees'
@@ -6,7 +7,7 @@ import {decodeTile,ox,oy,size,type CityMap} from './tiles'
 
 // One batch per tile and detail band. The low band keeps the skyline
 // and terrain, with small buildings and trees filled in nearby.
-export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0}){
+export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0},river?:RiverUniforms){
   const data:CityMap={buildings:[],streets:[]}
   decodeTile(bytes,x,y,data)
   const root=new T.Group()
@@ -67,15 +68,20 @@ export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0}){
     memory+=p.length*16
     const mesh=new T.Mesh(g,material)
     mesh.castShadow=mesh.receiveShadow=true
+    mesh.layers.enable(1)
     root.add(mesh)
   }
-  const land=relief(data,west,north)
+  const land=relief(data,west,north,river)
+  const water=new T.Box3()
+  for(const area of data.buildings)if(area.kind==='water')
+    for(const point of area.rings[0])water.expandByPoint(new T.Vector3(point.x,0,point.y))
+  water.intersect(new T.Box3(new T.Vector3(west,-1,north),new T.Vector3(west+size,1,north+size)))
   root.children[0].add(land.mesh)
   memory+=land.memory
   const trees=plantings(data,west,north,size)
   root.children[1].add(trees)
   memory+=trees.instanceMatrix.array.byteLength*2
-  return {root,get memory(){return memory+land.layer.memory},imagery:land.layer.select,dispose(){
+  return {root,water,get memory(){return memory+land.layer.memory},imagery:land.layer.select,dispose(){
     root.removeFromParent()
     for(const obj of root.children)(obj as T.Mesh).geometry.dispose()
     land.dispose()

@@ -14,20 +14,42 @@ export function finish(material:T.MeshLambertMaterial,night={value:0}){
       vec2 grid=fract(uvCity);
       vec2 pixel=fwidth(uvCity);
       float detail=1.-smoothstep(.14,.66,max(pixel.x,pixel.y));
+      vec3 roomLight=vec3(0.);
       if(style>0.5 && style<3.5){
         bool glass=style>1.5 && style<2.5;
         vec2 opening=glass?vec2(.465,.385):style>2.5?vec2(.43,.235):vec2(.28,.306);
         vec2 q=abs(grid-.5);
         vec2 windowMask=1.-smoothstep(opening-pixel*.5,opening+pixel*.5+.0001,q);
         float pane=windowMask.x*windowMask.y;
-        float randomBay=fract(sin(dot(floor(uvCity),vec2(57.17,31.2)))*1728.);
-        float reflection=clamp(normalize(cameraPosition-vCity).y+.45+vCity.y*.008,0.,1.);
-        vec3 glazing=mix(vec3(.045,.083,.104),vec3(.29,.443,.555),reflection)*(.68+.42*randomBay);
-        if(randomBay>.948)glazing=vec3(.74,.57,.35);
-        if(q.x<.017||grid.y>.72)glazing*=.72;
+        // Seed by plane as well as bay to avoid repeating the same
+        // lighting pattern on every street. The normal sign is irrelevant.
+        vec3 axis=normalize(cross(dFdx(vCity),dFdy(vCity)));
+        vec2 face=vec2(floor(abs(dot(axis,vCity))*.125),floor(abs(axis.x)*8.));
+        float randomBay=fract(sin(dot(floor(uvCity)+face,vec2(57.17,31.2)))*1728.);
+        vec3 eye=normalize(cameraPosition-vCity);
+        float fresnel=pow(1.-abs(dot(axis,eye)),3.);
+        float reflection=clamp(.24+fresnel*.6+vCity.y*.006+.26*eye.y,0.,1.);
+        vec3 glazing=mix(vec3(.021,.043,.063),vec3(.32,.49,.63),reflection)*(.68+.42*randomBay);
+        float frame=1.-smoothstep(.012,.022+pixel.x*.5,q.x);
+        float shade=smoothstep(.52+.39*randomBay,.56+.39*randomBay,grid.y);
+        float reveal=smoothstep(.0,.06+pixel.y,opening.y+.5-grid.y);
+        float clearPane=(1.-.84*frame)*(1.-.68*shade)*(.48+.52*reveal);
+        glazing=mix(vec3(.036,.054,.062),glazing,clearPane);
         vec3 wall=diffuseColor.rgb;
-        if(grid.y<.065)wall*=.74;
-        if(grid.y>.16&&grid.y<.20&&q.x<.335)wall*=1.32;
+        float sill=1.-smoothstep(.014,.032+pixel.y,abs(grid.y-(.48-opening.y)));
+        wall*=1.+.26*sill*(1.-smoothstep(opening.x,opening.x+.08,q.x));
+        wall*=.75+.25*smoothstep(.01,.085+pixel.y,grid.y);
+        if(style<1.5){
+          vec2 brick=uvCity*vec2(12.,38.);
+          brick.x+=.5*mod(floor(brick.y),2.);
+          vec2 mortar=abs(fract(brick)-.5);
+          float seam=smoothstep(.41,.49,max(mortar.x,mortar.y));
+          wall*=1.+(.16*seam-.045)*(1.-smoothstep(.1,.7,pixel.y*38.));
+        }
+        if(randomBay>.57){
+          vec3 warmth=mix(vec3(.98,.48,.16),vec3(.79,.88,1.),smoothstep(.85,.99,randomBay));
+          roomLight=warmth*cityNight*mix(.065,pane*clearPane,detail)*(.32+.8*fract(randomBay*17.));
+        }
         vec3 avg=mix(diffuseColor.rgb,vec3(.155,.225,.29),glass?.7:.33);
         diffuseColor.rgb=mix(avg,mix(wall,glazing,pane),detail);
         diffuseColor.rgb*=.72+.28*smoothstep(0.,6.,vCity.y);
@@ -36,12 +58,7 @@ export function finish(material:T.MeshLambertMaterial,night={value:0}){
       }
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      if(style>.5 && style<3.5 && cityNight>0.){
-        float lit=fract(sin(dot(floor(uvCity),vec2(57.17,31.2)))*1728.);
-        vec2 opening=abs(grid-.5);
-        if(lit>.61 && opening.x<.27 && opening.y<.29)
-          totalEmissiveRadiance+=vec3(.92,.56,.23)*detail*cityNight;
-      }
+      totalEmissiveRadiance+=roomLight;
     `)
   }
 }

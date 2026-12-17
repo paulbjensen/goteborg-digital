@@ -81,3 +81,11 @@ Open the lighting menu (Daylight by default) and toggle **Aerial imagery** to co
 The viewer streams 768 px WebP tiles and upgrades up to three nearby tiles to 2048 px (about 64 cm per pixel). Photography fades near the camera and around the outer boundary. Water retains its own shading. Roads and green areas blend with the map. The driving route adds asphalt aggregate, wheel tracks, weathered paint and kerb joints. Ground detail is calculated in metres and filtered at distance.
 
 To rebuild the imagery, extract the 1 km RGB GeoTIFFs from survey archives 639_14 and 640_14 into a directory. Install Pillow, pyproj, tifffile and imagecodecs, then run `python3 scripts/imagery.py /path/to/extracted` from the project root. Only the derived WebPs are needed at runtime.
+
+## Phase 8 · Göta älv and the waterfront
+
+Select **Hisingsbron**, choose **Golden hour** or **Night** in the lighting menu and press **Skyline view**. Turn off **Water reflections** to skip the second camera pass while keeping waves and sky shading. The City activity switch also controls ferry wakes.
+
+The harbour uses a single reflected view across the zero metre datum. It includes the sky, buildings, bridge and simulated traffic. The target is limited to 896 pixels on its longest side and refreshed at most 15 times per second. Ripples and reprojection update every frame. The pass fades out at high altitude and skips views outside mapped water bounds. Reflections are approximate away from sea level. The waves and wakes are visual effects, independent of measured currents or tides.
+
+Window shading adds mullions, recesses, blind variation and warm and cool room lights. Hisingsbron has emissive deck edges and tower markers. The water mask beneath this raised deck replaces the flat road overlay.

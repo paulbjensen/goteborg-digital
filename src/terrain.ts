@@ -1,3 +1,4 @@
+import type {RiverUniforms} from './river'
 import {aerial,terrainFinish} from './ground'
 import * as T from 'three'
 import {ox,oy,size,type CityMap} from './tiles'
@@ -87,13 +88,32 @@ function surface(map:CityMap,west:number,north:number){
     path(line.path)
     ctx.stroke()
   }
+  // The actual Hisingsbron deck is elevated. Restore only the mapped
+  // water under that crossing, leaving flat bridges elsewhere intact.
+  if(west<0&&west+size> -510&&north< -200&&north+size> -760){
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(-92,-318)
+    ctx.lineTo(-369,-727)
+    ctx.lineTo(-457,-667)
+    ctx.lineTo(-180,-258)
+    ctx.closePath()
+    ctx.clip()
+    ctx.fillStyle='#387789'
+    for(const area of map.buildings)if(area.kind==='water'){
+      ctx.beginPath()
+      for(const ring of area.rings){path(ring);ctx.closePath()}
+      ctx.fill('evenodd')
+    }
+    ctx.restore()
+  }
   const texture=new T.CanvasTexture(canvas)
   texture.colorSpace=T.SRGBColorSpace
   texture.anisotropy=4
   return texture
 }
 
-export function relief(map:CityMap,west:number,north:number){
+export function relief(map:CityMap,west:number,north:number,river?:RiverUniforms){
   const geo=new T.PlaneGeometry(size,size,divisions,divisions)
   geo.rotateX(-Math.PI/2)
   const pos=geo.attributes.position
@@ -111,7 +131,7 @@ export function relief(map:CityMap,west:number,north:number){
   const texture=typeof document==='undefined'?null:surface(map,west,north)
   const material=new T.MeshLambertMaterial({map:texture})
   const layer=aerial(Math.round(west/size+ox),Math.round(north/size+oy))
-  if(texture)terrainFinish(material,layer)
+  if(texture&&river)terrainFinish(material,layer,river)
   const mesh=new T.Mesh(geo,material)
   mesh.receiveShadow=mesh.castShadow=true
   mesh.name='RH 2000 terrain'
