@@ -1,0 +1,162 @@
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {ox,oy,size,project} from './tiles'
+import {buildTile} from './geometry'
+
+export const places=[
+  ['Centralstationen',57.711015,11.971882],
+  ['Hisingsbron',57.7154,11.9666],
+  ['Backaplan',57.724,11.95],
+  ['Lindholmen',57.7068,11.9389],
+  ['Eriksberg',57.7021,11.9115]
+] as const
+export type Stats={fps:number,active:number,pending:number,failed:number,mb:number,alt:number}
+export function nearby(x:number,z:number,r:number){
+  const tx=Math.floor(ox+x/size),ty=Math.floor(oy+z/size)
+  const tiles=[]
+  for(let i=tx-r;i<=tx+r;i++)for(let j=ty-r;j<=ty+r;j++)
+    tiles.push({i,j,key:i+'-'+j,d:Math.hypot((i+.5-ox)*size-x,(j+.5-oy)*size-z)})
+  return tiles.sort((a,b)=>a.d-b.d)
+}
+
+export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void){
+  const gl=new T.WebGLRenderer({canvas,antialias:true})
+  gl.setPixelRatio(Math.min(devicePixelRatio,1.6))
+  gl.localClippingEnabled=true
+  gl.shadowMap.enabled=true
+  gl.shadowMap.autoUpdate=false
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,13000)
+  scene.background=new T.Color(0xdce9ee)
+  const fog=scene.fog=new T.Fog(0xdce9ee,780,2600)
+  const ground=new T.Mesh(new T.PlaneGeometry(50000,50000),new T.MeshLambertMaterial({color:0xbfc4bb}))
+  ground.rotation.x=-Math.PI/2
+  ground.receiveShadow=true
+  const sun=new T.DirectionalLight(0xffeed7,2.25)
+  sun.castShadow=true
+  sun.shadow.mapSize.set(2048,2048)
+  Object.assign(sun.shadow.camera,{left:-900,right:900,top:900,bottom:-900,far:5000})
+  sun.shadow.camera.updateProjectionMatrix()
+  sun.shadow.bias=-.00062
+  sun.shadow.normalBias=0
+  scene.add(ground,sun,sun.target,new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77))
+  camera.position.set(425,625,550)
+  const controls=new OrbitControls(camera,canvas)
+  controls.screenSpacePanning=false
+  controls.enableDamping=true
+  controls.minDistance=95
+  controls.maxDistance=2380
+  controls.maxPolarAngle=1.19
+  controls.maxTargetRadius=14500
+  const resize=()=>{
+    gl.setSize(innerWidth,innerHeight,false)
+    camera.aspect=innerWidth/innerHeight
+    camera.updateProjectionMatrix()
+  }
+  resize()
+  window.addEventListener('resize',resize)
+  const cache=new Map<string,ReturnType<typeof buildTile>>()
+  const pending=new Map<string,AbortController>(),errors=new Set<string>()
+  let wanted=nearby(0,0,1),alive=true,remote:Promise<string>|undefined
+  const shadow=()=>{gl.shadowMap.needsUpdate=true}
+  async function load({i,j,key}:typeof wanted[number]){
+    const controller=new AbortController()
+    pending.set(key,controller)
+    try{
+      let url='/tiles/'+key+'.pbf'
+      if(Math.abs(i-8736)>1||Math.abs(j-4959)>1){
+        remote??=fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(9000)})
+          .then(r=>r.json()).then(data=>data.tiles[0])
+        const template=await remote
+        if(!template.startsWith('https://tiles.openfreemap.org/'))throw Error('Unexpected host')
+        url=template.replace('{z}','14').replace('{x}',String(i)).replace('{y}',String(j))
+      }
+      const res=await fetch(url,{signal:AbortSignal.any([controller.signal,AbortSignal.timeout(14000)])})
+      if(!res.ok)throw Error(String(res.status))
+      const bytes=new Uint8Array(await res.arrayBuffer())
+      if(!alive||controller.signal.aborted)return
+      const tile=buildTile(bytes,i,j)
+      cache.set(key,tile)
+      scene.add(tile.root)
+      shadow()
+    }catch(e){
+      if(!controller.signal.aborted){errors.add(key);console.warn(key,e)}
+    }finally{pending.delete(key)}
+  }
+  const anchor=new T.Vector3(Infinity,0,0)
+  function stream(){
+    const t=controls.target,range=camera.position.distanceTo(t)
+    wanted=nearby(t.x,t.z,range>950?2:1)
+    const keys=new Set(wanted.map(p=>p.key))
+    for(const [key,c] of pending)if(!keys.has(key))c.abort()
+    for(const [key,tile] of cache)if(!keys.has(key)&&tile.root.visible){tile.root.visible=false;shadow()}
+    for(const p of wanted){
+      const tile=cache.get(p.key)
+      if(!tile){
+        if(pending.size<3&&!errors.has(p.key)&&!pending.has(p.key))void load(p)
+        continue
+      }
+      cache.delete(p.key)
+      cache.set(p.key,tile)
+      const detail=tile.root.children[1]
+      const near=range<1550&&p.d<size*1.35
+      if(!tile.root.visible||detail.visible!==near)shadow()
+      tile.root.visible=true
+      detail.visible=near
+    }
+    while(cache.size>32){
+      const [k,v]=cache.entries().next().value!
+      v.dispose()
+      cache.delete(k)
+    }
+    if(t.distanceTo(anchor)>80){
+      anchor.copy(t)
+      sun.target.position.copy(t)
+      sun.position.set(t.x-1100,1450,t.z+520)
+      shadow()
+    }
+    fog.near=range*1.1
+    fog.far=range+(range>950?2550:1360)
+  }
+  let flight:T.Vector3|undefined
+  controls.addEventListener('start',()=>flight=undefined)
+  let last=0,start=0,frames=0,prev=0
+  gl.setAnimationLoop(time=>{
+    const dt=Math.min(.1,(time-prev)/1000)
+    prev=time
+    if(flight){
+      const delta=flight.clone().sub(controls.target).multiplyScalar(1-Math.exp(-dt*5))
+      controls.target.add(delta)
+      camera.position.add(delta)
+      if(controls.target.distanceTo(flight)<.2)flight=undefined
+    }
+    controls.update()
+    if(!last||time-last>100){stream();last=time}
+    gl.render(scene,camera)
+    frames++
+    if(time-start>450){
+      report({fps:Math.round(1000*frames/(time-start)),alt:Math.round(camera.position.y),
+        active:wanted.filter(p=>cache.has(p.key)).length,pending:pending.size,
+        failed:wanted.filter(p=>errors.has(p.key)).length,
+        mb:Math.round([...cache.values()].reduce((s,t)=>s+t.memory,0)/1048576)})
+      frames=0;start=time
+    }
+  })
+  return {
+    visit(index:number){const [,lat,lon]=places[index];flight=project(lat,lon)},
+    zoom(factor:number){
+      const diff=camera.position.clone().sub(controls.target).multiplyScalar(factor)
+      camera.position.copy(controls.target).add(diff)
+    },
+    north(){camera.position.set(controls.target.x,controls.getDistance()*.99,controls.target.z+controls.getDistance()*.14)},
+    retry(){errors.clear();remote=undefined},
+    dispose(){
+      alive=false
+      gl.setAnimationLoop(null)
+      window.removeEventListener('resize',resize)
+      pending.forEach(c=>c.abort())
+      cache.forEach(t=>t.dispose())
+      ground.geometry.dispose();ground.material.dispose()
+      sun.dispose();controls.dispose();gl.dispose()
+    }
+  }
+}
