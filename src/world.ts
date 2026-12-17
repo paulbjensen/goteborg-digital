@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {ox,oy,size,project} from './tiles'
+import type {HUD} from './drive'
 import {buildTile} from './geometry'
 
 export const places=[
@@ -19,7 +20,7 @@ export function nearby(x:number,z:number,r:number){
   return tiles.sort((a,b)=>a.d-b.d)
 }
 
-export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void){
+export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h:HUD|null)=>void){
   const gl=new T.WebGLRenderer({canvas,antialias:true})
   gl.setPixelRatio(Math.min(devicePixelRatio,1.6))
   gl.localClippingEnabled=true
@@ -117,6 +118,32 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void){
     fog.near=range*1.1
     fog.far=range+(range>950?2550:1360)
   }
+  let driver:Awaited<ReturnType<typeof import('./drive').makeDrive>>|undefined
+  let driving=false
+  const savedEye=new T.Vector3(),savedTarget=new T.Vector3()
+  function end(){
+    if(!driving||!driver)return
+    driving=false
+    driver.clear()
+    scene.remove(driver.root)
+    camera.position.copy(savedEye)
+    controls.target.copy(savedTarget)
+    controls.enabled=true
+    camera.near=2;camera.fov=42
+    camera.updateProjectionMatrix()
+    controls.update()
+    display(null)
+    shadow()
+  }
+  function keyboard(e:KeyboardEvent){
+    if(!driving)return
+    if(e.code==='Escape')end()
+    else driver?.key(e)
+  }
+  const clear=()=>driver?.clear()
+  window.addEventListener('keydown',keyboard)
+  window.addEventListener('keyup',keyboard)
+  window.addEventListener('blur',clear)
   let flight:T.Vector3|undefined
   controls.addEventListener('start',()=>flight=undefined)
   let last=0,start=0,frames=0,prev=0
@@ -129,7 +156,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void){
       camera.position.add(delta)
       if(controls.target.distanceTo(flight)<.2)flight=undefined
     }
-    controls.update()
+    if(driving&&driver)display(driver.advance(dt,camera,controls.target))
+    else controls.update()
     if(!last||time-last>100){stream();last=time}
     gl.render(scene,camera)
     frames++
@@ -142,6 +170,25 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void){
     }
   })
   return {
+    async drive(){
+      if(driving)return
+      if(!driver){
+        driver=await (await import('./drive')).makeDrive(gl)
+        if(!alive){driver.dispose();return}
+      }
+      flight=undefined
+      savedEye.copy(camera.position)
+      savedTarget.copy(controls.target)
+      controls.enabled=false
+      camera.near=.23;camera.fov=59
+      camera.updateProjectionMatrix()
+      scene.add(driver.root)
+      driver.reset()
+      driving=true
+      display(driver.advance(0,camera,controls.target))
+      stream()
+    },
+    end,
     visit(index:number){const [,lat,lon]=places[index];flight=project(lat,lon)},
     zoom(factor:number){
       const diff=camera.position.clone().sub(controls.target).multiplyScalar(factor)
@@ -151,6 +198,10 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void){
     retry(){errors.clear();remote=undefined},
     dispose(){
       alive=false
+      driver?.dispose()
+      window.removeEventListener('keydown',keyboard)
+      window.removeEventListener('keyup',keyboard)
+      window.removeEventListener('blur',clear)
       gl.setAnimationLoop(null)
       window.removeEventListener('resize',resize)
       pending.forEach(c=>c.abort())

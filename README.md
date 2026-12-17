@@ -15,6 +15,10 @@ Drag to orbit, right-drag to pan and scroll to zoom. Select a district to fly th
 - `src/world.ts` chooses a 3×3 or 5×5 window around the orbit target at zoom 14. It prioritises nearby tiles, cancels obsolete requests and retains up to 32 decoded tiles. It uses two visibility bands on the same vector data. A future 3D Tiles layer could supply progressively refined landmark models.
 - The first nine vector tiles in `public/tiles` come from [OpenFreeMap](https://openfreemap.org/) snapshot 20261214_190122_pt at z14, x8735–8737 and y4958–4960. Additional tiles require network access. The live data may differ at the snapshot boundary. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0, using the [OpenMapTiles](https://openmaptiles.org/) schema. Keep the attribution visible.
 
-## Scope
+## Phase 2 · Test drive
 
-This prototype uses flat ground, approximate street widths, schematic bridge elevations and flat roofs. Missing heights default to 12 m. Tunnels are omitted. The map is for visual exploration. For driving, add a separate continuous road surface with elevation, grade separation and collision geometry before importing vehicles.
+Select **Test drive → Backaplan** to load the showroom’s Polestar 2 on demand. Hold W to follow the 2.42 km route from the Centralstationen area across Hisingsbron. A/D steer within the road, S brakes then reverses, and Space brakes to a stop. Arrow keys also work. C cycles chase, bonnet and aerial cameras. R restarts and Esc restores the previous map view.
+
+The spline in `src/route.ts` follows samples from the bundled OSM transport layer. The same distance and local frame drive the road mesh, car, wheels and cameras. Steering assistance follows bends and reduces the 60 km/h maximum on tight curves. Kerbs constrain lateral travel. This is a guided drive without branching, traffic or general building collisions.
+
+The raised bridge, ramps, lane layout and widths are illustrative. The surrounding map uses flat ground, schematic transport lines and flat roofs. Missing heights default to 12 m. Tunnels are omitted. Use for visual exploration only.

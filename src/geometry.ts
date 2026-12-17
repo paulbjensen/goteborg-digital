@@ -41,7 +41,8 @@ export function buildTile(bytes:Uint8Array,x:number,y:number){
     const rail=kind==='rail'||kind==='transit'
     batch=layers[Number(!bridge&&width<6)]
     color.set(rail?0x878787:bridge?0xf9f4e7:0xfffdf3)
-    const h=bridge?2.5:rail?.49:.4
+    // Schematic lines stay below the continuous drivable deck.
+    const h=bridge?(rail?.55:.52):rail?.49:.4
     for(let i=1;i<path.length;i++){
       const a=path[i-1],b=path[i],n=b.clone().sub(a).normalize()
       n.set(-n.y,n.x).multiplyScalar(width*.55)

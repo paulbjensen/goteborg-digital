@@ -1,12 +1,21 @@
 <script lang="ts">
   import {onMount} from 'svelte'
   import {world,places,type Stats} from './world'
+  import type {HUD} from './drive'
+  import {length} from './route'
+  let hud=$state<HUD|null>(null),loading=$state(false),error=$state(false)
+  async function drive(){
+    loading=true
+    error=false
+    try{await city.drive()}catch(e){console.error(e);error=true}
+    finally{loading=false}
+  }
   let canvas:HTMLCanvasElement
   let city:ReturnType<typeof world>
   let s=$state<Stats>({active:0,fps:0,mb:0,failed:0,pending:0,alt:0})
   let details=$state(false),failed=$state(false),selected=$state(0)
   onMount(()=>{
-    try{city=world(canvas,v=>s=v)}catch(e){failed=true;console.error(e)}
+    try{city=world(canvas,v=>s=v,h=>hud=h)}catch(e){failed=true;console.error(e)}
     return ()=>city?.dispose()
   })
 </script>
@@ -19,7 +28,19 @@
 </aside>
 {#if failed}<strong>WebGL 2 is required to explore the city.</strong>
 {:else if !s.active}<strong>{s.failed?'Map unavailable':'Loading city…'}</strong>
-{:else}<span aria-hidden="true"></span>{/if}
+{:else if !hud}<span aria-hidden="true"></span>{/if}
+{#if hud}
+  <button class="exit" onclick={()=>city.end()}>End drive　Esc</button>
+  <article>
+    <div>{hud.place} · {hud.view}</div>
+    <b>{Math.abs(hud.speed)}</b> km/h　{hud.speed<0?'R':'D'}
+    <progress max={length} value={hud.distance} aria-label="Route progress"></progress>
+    {hud.contact?'Kerb · steer away':Math.ceil(length-hud.distance)+' m to Backaplan'}
+  </article>
+{:else}
+  <button class="start" disabled={failed||loading||!s.active} onclick={drive}>
+    {loading?'Loading Polestar 2…':error?'Retry drive':'Test drive → Backaplan'}
+  </button>
 <section>
   <button aria-label="Face north" onclick={()=>city.north()}>N</button>
   <button aria-label="Zoom in" onclick={()=>city.zoom(.7)}>+</button>
@@ -30,7 +51,8 @@
     <button aria-pressed={i===selected} onclick={()=>{selected=i;city.visit(i)}}>{place[0]}</button>
   {/each}
 </nav>
-<footer><div>Drag to orbit · Right-drag to pan · Scroll to zoom</div>
+{/if}
+<footer><div>{hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
 <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <style>
 :global(body){font:14px Arial,sans-serif;background:#dae5eb;color:white;overflow:hidden}
@@ -55,4 +77,13 @@ footer div{float:left}
 footer{text-align:right}
 a{color:inherit}
 @media(max-width:720px){header{font-size:16px;left:8px;top:8px;padding:7px;gap:5px}aside{right:8px;top:8px}footer div{display:none}footer{font-size:10px;text-align:center}nav{bottom:35px}button{padding:13px 10px}section{right:8px}}
+.start,.exit,article{position:fixed;left:20px;top:86px;background:#11232bf5;box-shadow:0 6px 24px #102e4330}
+.start{background:#ff8456;color:#12242c;font-weight:bold}
+.start:hover{background:#ffa381}
+.exit:hover{background:#244153}
+article{top:auto;bottom:52px;padding:18px;border-radius:16px;min-width:190px}
+article div{color:#ffd4bd}
+article b{font-size:44px;font-weight:400}
+progress{display:block;width:100%;height:7px;accent-color:#ff8456;margin:4px 0 10px}
+@media(max-width:720px){.start,.exit{top:64px;left:8px}article{left:8px;bottom:35px}}
 </style>
