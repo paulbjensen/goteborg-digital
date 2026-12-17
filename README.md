@@ -67,3 +67,9 @@ python3 scripts/terrain.py .city-data/dem
 ```
 
 The converter samples a neighbourhood median every ~10.2 m and stores signed little-endian decimetres in a gzip-compressed 2049 × 2049 grid, starting at tile 8729/4951 at zoom 14. Rows run north to south. The missing value is -32768. The viewer fetches it once and streams the meshes with the vector tiles. Adjacent tiles share heights and normals. Buildings use level roofs and extended foundations. The driving lane uses a smoothed grade with a separate bridge profile. Other streets, parks and water are draped on the terrain. Shorelines, steep cuts and changes since 2022 are approximate. This is a visualisation, unsuitable for engineering or flood modelling.
+
+## Phase 6 · Sky and lighting
+
+Select Golden hour in the Daylight menu and click the sunrise icon below N for a low view looking towards the sun. Dawn looks east, Golden hour west. N restores the overhead view. Live Göteborg uses the current solar direction and observed cloud cover when available.
+
+The sky extends the Three.js Sky scattering shader with two animated procedural cloud layers, twilight colours and a weather-dependent horizon. ACES filmic tone mapping and a filtered HDR sky capture light the city and vehicle consistently. The reflection capture updates on lighting changes, so clouds move in the sky without requiring a new cubemap every frame. The probe contains sky and a ground approximation, excluding individual buildings. Fog visibility scales with weather and zoom.

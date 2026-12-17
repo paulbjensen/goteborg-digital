@@ -33,12 +33,14 @@ export function nearby(x:number,z:number,r:number){
 export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h:HUD|null)=>void){
   const gl=new T.WebGLRenderer({canvas,antialias:true})
   gl.setPixelRatio(Math.min(devicePixelRatio,1.6))
+  gl.toneMapping=T.ACESFilmicToneMapping
+  gl.shadowMap.type=T.PCFShadowMap
   gl.localClippingEnabled=true
   gl.shadowMap.enabled=true
   gl.shadowMap.autoUpdate=false
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(42,1,2,13000)
   scene.background=new T.Color(0xdce9ee)
-  const fog=scene.fog=new T.Fog(0xdce9ee,780,2600)
+  scene.fog=new T.Fog(0xdce9ee,780,2600)
   const ground=new T.Mesh(new T.PlaneGeometry(50000,50000),new T.MeshLambertMaterial({color:0xbfc4bb}))
   ground.position.y=-35
   ground.rotation.x=-Math.PI/2
@@ -51,7 +53,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   sun.shadow.bias=-.00062
   sun.shadow.normalBias=0
   const fill=new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77)
-  const sky=climate(scene,sun,fill),life=mobility()
+  const sky=climate(scene,sun,fill,gl),life=mobility()
   scene.add(ground,sun,sun.target,fill,life.root)
   const night={value:0}
   const layers=overlay()
@@ -66,7 +68,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   controls.enableDamping=true
   controls.minDistance=95
   controls.maxDistance=2380
-  controls.maxPolarAngle=1.19
+  controls.maxPolarAngle=1.49
   controls.maxTargetRadius=14500
   const resize=()=>{
     gl.setSize(innerWidth,innerHeight,false)
@@ -140,7 +142,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       sun.target.position.copy(t)
       shadow()
     }
-    fog.near=range*1.1
+
 
   }
   let driver:Awaited<ReturnType<typeof import('./drive').makeDrive>>|undefined
@@ -194,7 +196,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
     if(moving&&!observing)life.update(dt,hud)
     if(!driving)layers.scale(camera.position.distanceTo(controls.target))
-    sky.update(dt,camera.position.distanceTo(controls.target))
+    sky.update(dt,camera.position.distanceTo(controls.target),camera.position)
     if(!last||time-last>100){stream();last=time}
     gl.render(scene,camera)
     frames++
@@ -227,7 +229,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     async drive(){
       if(driving)return
       if(!driver){
-        driver=await (await import('./drive')).makeDrive(gl)
+        driver=await (await import('./drive')).makeDrive()
         if(!alive){driver.dispose();return}
       }
       flight=undefined
@@ -247,6 +249,14 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     zoom(factor:number){
       const diff=camera.position.clone().sub(controls.target).multiplyScalar(factor)
       camera.position.copy(controls.target).add(diff)
+    },
+    skyline(){
+      flight=undefined
+      const t=controls.target
+      const view=sun.position.clone().sub(sun.target.position).setY(0)
+      if(view.lengthSq()<1)view.set(-1,0,.4)
+      camera.position.copy(t).addScaledVector(view.normalize(),-440)
+      camera.position.y=t.y+60
     },
     north(){camera.position.set(controls.target.x,controls.target.y+controls.getDistance()*.99,controls.target.z+controls.getDistance()*.14)},
     retry(){errors.clear();remote=undefined},

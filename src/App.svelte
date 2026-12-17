@@ -56,6 +56,7 @@
   </button>
 <section>
   <button aria-label="Face north" onclick={()=>city.north()}>N</button>
+  <button title="Look towards the sun" aria-label="Skyline view" onclick={()=>city.skyline()}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 3v3M3 7l2 2M21 7l-2 2"/></svg></button>
   <button aria-label="Zoom in" onclick={()=>city.zoom(.7)}>+</button>
   <button aria-label="Zoom out" onclick={()=>city.zoom(1.43)}>−</button>
 </section>

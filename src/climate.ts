@@ -1,6 +1,7 @@
+import {atmosphere} from './sky'
 import * as T from 'three'
 
-export const presets=['Daylight','Golden hour','Night','Rain','Snow','Live Göteborg'] as const
+export const presets=['Daylight','Golden hour','Dawn','Blue hour','Night','Rain','Snow','Live Göteborg'] as const
 export type Preset=typeof presets[number]
 export type Weather={temperature:number,cloud:number,precipitation:number,code:number}
 export function parseWeather(data:any):Weather{
@@ -29,17 +30,19 @@ export function solar(date:Date){
 export function conditions(preset:Preset,weather?:Weather,now=new Date()){
   const live=preset==='Live Göteborg',code=live?weather?.code??0:0
   const direction=live?solar(now):preset==='Golden hour'?new T.Vector3(-1,.16,.38).normalize():
+    preset==='Dawn'?new T.Vector3(1,.08,.28).normalize():
+    preset==='Blue hour'?new T.Vector3(-1,-.078,.25).normalize():
     preset==='Night'?new T.Vector3(0,-1,0):new T.Vector3(-1100,1450,520).normalize()
   const snowy=preset==='Snow'||[71,73,75,77,85,86].includes(code)
   const wet=snowy||preset==='Rain'||code>=51||(live&&(weather?.precipitation??0)>0)
-  const cloud=live?weather?.cloud??0:wet?.92:0
+  const cloud=live?weather?.cloud??0:wet?.96:preset==='Night'?.22:.36
   const daylight=T.MathUtils.smoothstep(direction.y,-.115,.12)
-  const warm=(1-T.MathUtils.smoothstep(direction.y,.1,.44))*(1-cloud)
+  const warm=(1-T.MathUtils.smoothstep(direction.y,.1,.44))*(1-cloud*.65)*T.MathUtils.smoothstep(direction.y,-.16,.025)
   return {direction,snowy,wet,cloud,daylight,warm,mist:code===45||code===48}
 }
 
-export function climate(scene:T.Scene,sun:T.DirectionalLight,fill:T.HemisphereLight){
-  const sky=scene.background as T.Color,fog=scene.fog as T.Fog
+export function climate(scene:T.Scene,sun:T.DirectionalLight,fill:T.HemisphereLight,renderer:T.WebGLRenderer){
+  const sky=atmosphere(scene,renderer),fog=scene.fog as T.Fog
   const positions=new Float32Array(7200*3)
   for(let i=0;i<positions.length;i++)positions[i]=Math.random()
   const geometry=new T.BufferGeometry()
@@ -72,21 +75,24 @@ export function climate(scene:T.Scene,sun:T.DirectionalLight,fill:T.HemisphereLi
   function set(p:Preset,w?:Weather){
     state=conditions(p,w)
     const {daylight,cloud,warm,direction,wet,snowy}=state
-    sky.set(0xdce9ee).lerp(new T.Color(0xffbf89),warm).lerp(new T.Color(0x909fae),cloud).lerp(new T.Color(0x11223e),1-daylight)
-    fog.color.copy(sky)
-    fill.intensity=.42+daylight*(1.35-.32*cloud)
-    fill.color.set(0xe4f0ff).lerp(new T.Color(0x7b9bca),1-daylight)
-    sun.color.set(0xffeed7).lerp(new T.Color(0xff9852),warm)
-    sun.intensity=daylight*(2.25-1.98*cloud)
-    sun.position.copy(sun.target.position).addScaledVector(direction.clone().setY(Math.max(.12,direction.y)).normalize(),1850)
+    sky.set(state)
+    fill.intensity=.49+daylight*(1.02-.21*warm+.35*cloud)
+    fill.color.set(0xcde3ff).lerp(new T.Color(0xe4eaf3),cloud).lerp(new T.Color(0x97b5e3),1-daylight)
+    fill.groundColor.set(0xc1b6ab).lerp(new T.Color(0xf6b181),warm).lerp(new T.Color(0x69769b),1-daylight)
+    sun.color.set(0xfff1d8).lerp(new T.Color(0xff883e),warm)
+    sun.intensity=3.45*T.MathUtils.smoothstep(direction.y,-.015,.09)*(1-.96*cloud*cloud)
+    sun.position.copy(sun.target.position).addScaledVector(direction.clone().setY(Math.max(.02,direction.y)).normalize(),1850)
     particles.visible=wet
     material.uniforms.snow.value=Number(snowy)
     return 1-daylight
   }
   set('Daylight')
-  return {set,update(dt:number,range:number){
+  return {set,update(dt:number,range:number,eye:T.Vector3){
+    sky.update(dt,eye)
     material.uniforms.time.value+=dt
     material.uniforms.radius.value=T.MathUtils.clamp(range*2.7,55,6000)
-    fog.far=range+(range>950?2550:1360)*(state.mist?.16:state.wet?.48:1)
-  },dispose(){material.dispose();geometry.dispose()}}
+    const visibility=state.mist?.16:state.wet?.48:1
+    fog.near=range*.8
+    fog.far=range+T.MathUtils.lerp(1470,2580,T.MathUtils.smoothstep(range,750,1350))*visibility
+  },dispose(){sky.dispose();scene.remove(particles);material.dispose();geometry.dispose()}}
 }

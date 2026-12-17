@@ -1,27 +1,20 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {frame,journey,length,span} from './route'
 
 
 export type HUD={offset:number,speed:number,distance:number,place:string,view:string,contact:boolean}
 const views=['Chase','Bonnet','Aerial']
 const inputs=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space','KeyC','KeyR','Escape'])
-export async function makeDrive(gl:T.WebGLRenderer){
+export async function makeDrive(){
   const {scene:car}=await new GLTFLoader().loadAsync('/Polestar-2.glb')
   const root=new T.Group()
-  const room=new RoomEnvironment()
-  const pmrem=new T.PMREMGenerator(gl)
-  const env=pmrem.fromScene(room)
-  pmrem.dispose()
-  room.dispose()
   const tyres:T.Object3D[]=[]
   car.traverse(o=>{
     if(/^PlusWheel_(Front|Rear)(Left|Right)$/.test(o.name))tyres.push(o)
     if(!(o instanceof T.Mesh))return
     const m=o.material
-    m.envMap=env.texture
-    m.envMapIntensity=.68
+    m.envMapIntensity=1.05
     if(m.name==='P2_Paint')m.color.set(0xc9d2d7)
     if(m.name==='P2_Tail'){m.emissive.set(0xff1710);m.emissiveIntensity=1.5}
   })
@@ -76,7 +69,6 @@ export async function makeDrive(gl:T.WebGLRenderer){
     dispose(){
       root.removeFromParent()
       shade.dispose()
-      env.dispose()
       root.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();o.material.dispose()}})
     }}
 }

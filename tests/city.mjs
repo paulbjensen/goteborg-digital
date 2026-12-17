@@ -158,3 +158,13 @@ test('Surveyed drive profile clears both edges of the road and retains the lift 
    }
  }
 })
+
+test('Lighting presets distinguish east dawn, west sunset and twilight',()=>{
+ const dawn=conditions('Dawn'),gold=conditions('Golden hour'),blue=conditions('Blue hour')
+ assert.ok(dawn.direction.x>0&&gold.direction.x<0)
+ assert.ok(dawn.direction.y>0&&dawn.direction.y<gold.direction.y)
+ assert.ok(blue.direction.y<0&&blue.daylight>0&&blue.daylight<dawn.daylight)
+ assert.equal(conditions('Night').warm,0)
+ assert.ok(conditions('Rain').cloud>conditions('Daylight').cloud)
+ assert.ok(conditions('Snow').snowy)
+})
