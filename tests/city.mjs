@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Vector3,Vector2,ShapeUtils} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -273,4 +273,31 @@ test('Equipment fits inside a roof triangle and overlapping sections share one f
  assert.equal(owns(points[0],points[1],5),false)
  assert.equal(owns(points[0],points[1],22),true)
  assert.equal(owns(points[1],points[0],5),true)
+})
+
+test('Traffic shells match the simulated vehicle dimensions and isolate painted panels',()=>{
+ for(const [model,name] of profiles.entries()){
+  const body=coachwork(model)
+  body.computeBoundingBox()
+  const size=body.boundingBox.getSize(new Vector3())
+  assert.ok(Math.abs(size.z-(model===3?11.8:4.45))<.2,name)
+  assert.ok(size.x<2.6&&size.y>1,name)
+  const {paint,position,color,normal}=body.attributes
+  assert.equal(paint.count,position.count)
+  assert.equal(color.count,position.count)
+  assert.ok(paint.array.includes(0)&&paint.array.includes(1))
+  assert.ok(normal.array.every(Number.isFinite))
+  body.dispose()
+ }
+})
+test('Traffic models recycle and share the player clearance rules',()=>{
+ const life=mobility()
+ const count=()=>profiles.reduce((sum,key)=>sum+life.root.getObjectByName(key).count,0)
+ assert.equal(count(),43)
+ const d=traffic().fleet[0].d
+ life.update(0,{offset:2,distance:d})
+ assert.equal(count(),42)
+ life.update(0,{offset:-2,distance:d})
+ assert.equal(count(),43)
+ life.dispose()
 })

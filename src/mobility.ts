@@ -1,3 +1,4 @@
+import {bodyMaterial,coachwork,footprint,profiles} from './fleet'
 import {groundAt} from './terrain'
 import * as T from 'three'
 import {frame,length,span} from './route'
@@ -30,25 +31,32 @@ export function traffic(){
   return {fleet,step}
 }
 
-export function mobility(){
+export function mobility(night={value:0}){
   const {fleet,step}=traffic()
   const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),1800)
-  mesh.frustumCulled=false
   mesh.receiveShadow=true
   const glow=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),240)
-  glow.frustumCulled=false
   const root=new T.Group()
-  const wheels=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,14).rotateZ(Math.PI/2),new T.MeshLambertMaterial(),210)
-  wheels.frustumCulled=false
-  const batches=[mesh,glow,wheels]
+  const wheels=new T.InstancedMesh(new T.CylinderGeometry(1,1,1,20).rotateZ(Math.PI/2),new T.MeshLambertMaterial(),600)
+  const bodies=profiles.map((name,i)=>{
+    const batch=new T.InstancedMesh(coachwork(i),bodyMaterial(),48)
+    batch.name=name
+    batch.receiveShadow=true
+    return batch
+  })
+  const contact=footprint(night)
+  const people=new T.InstancedMesh(new T.SphereGeometry(.5,8,6),new T.MeshLambertMaterial(),540)
+  const rims=new T.InstancedMesh(new T.TorusGeometry(.326,.023,6,24).rotateY(Math.PI/2),new T.MeshLambertMaterial(),12)
+  const batches=[mesh,glow,wheels,...bodies,contact,people,rims]
+  for(const batch of batches)batch.frustumCulled=false
   root.add(...batches)
   const pose=new T.Matrix4(),local=new T.Matrix4(),colour=new T.Color()
   const dark=0x20303a,pale=0xe7eeed,blue=0x2386c4
   const paint=[0xc04b34,0x768999,pale,0x233d52,0xc0c0af,0xe6a348,0x454954]
   let t=0
-  function place(d:number,x:number,reverse=false){
+  function place(d:number,x:number,reverse=false,height=0){
     const f=frame(d)
-    pose.makeBasis(f.left,f.up,f.forward).setPosition(f.at(x))
+    pose.makeBasis(f.left,f.up,f.forward).setPosition(f.at(x,height))
     if(reverse)pose.multiply(local.makeRotationY(Math.PI))
   }
   function box(x:number,y:number,z:number,w:number,h:number,l:number,c:number,lit=false,tilt=0,round=false){
@@ -58,32 +66,94 @@ export function mobility(){
     batch.setColorAt(batch.count++,colour.set(c))
   }
   const scale=new T.Vector3()
-  function vehicle(bus:boolean,c:number,braking=false){
-    const w=bus?2.45:1.86,l=bus?11.8:4.45
-    box(0,.72,0,w,.91,l,c)
-    box(0,bus?1.9:1.26,-.12,w-.14,bus?1.65:.58,bus?11.5:2.83,dark)
-    box(0,bus?2.85:1.56,-.15,w-.19,bus?.29:.1,bus?11.45:2.46,bus?pale:c)
-    if(bus)for(let k=-5;k<=5;k+=2)box(0,1.9,k,w-.09,1.65,.12,c)
+  function vehicle(model:number,c:number,distance:number,braking=false){
+    const bus=model===3,w=bus?2.45:1.86,l=bus?11.8:4.45
+    const body=bodies[model]
+    body.setMatrixAt(body.count,pose)
+    body.setColorAt(body.count++,colour.set(c))
+    local.makeScale(w*6,1,l*4).setPosition(0,.048,l*1.25).premultiply(pose)
+    contact.setMatrixAt(contact.count++,local)
+    const radius=bus?.493:.35
     for(const s of [-1,1]){
-      for(const end of [-1,1])box(s*w*.47,.35,end*l*.31,.22,.35,.35,0x1b2025,false,0,true)
-      box(s*w*.34,.77,l/2,.36,.15,.035,0xfff6d5,true)
-      box(s*w*.34,.77,-l/2,.36,.18,.035,braking?0xff3220:0xb02619,true)
+      for(const end of [-1,1]){
+        const x=s*(w/2-.078),z=end*(bus?3.5:1.36)
+        box(x,radius,z,.224,radius,radius,0x15181c,false,0,true)
+        box(x+s*.116,radius,z,.019,radius*.68,radius*.68,0x889196,false,0,true)
+        box(x+s*.128,radius,z,.014,radius*.53,radius*.53,0x30353b,false,0,true)
+        for(let i=0;i<3;i++)box(x+s*.14,radius,z,.02,radius*1.26,.051,0xb5babe,false,distance/radius+i*Math.PI/3)
+      }
+      const lamp=bus?.93:.61
+      box(s*lamp,.7,l/2+.011,.35,.088,.05,0xfff6d5,true)
+      box(s*lamp,.75,-l/2-.013,.39,.093,.05,braking?0xff3220:0xb02619,true)
+    }
+  }
+  function oval(x:number,y:number,z:number,w:number,h:number,l:number,c:number,angle=0){
+    local.makeRotationX(angle).scale(scale.set(w,h,l)).setPosition(x,y,z).premultiply(pose)
+    people.setMatrixAt(people.count,local)
+    people.setColorAt(people.count++,colour.set(c))
+  }
+  // Draw a limb or frame tube between two points in the sagittal plane.
+  function link(x:number,y:number,z:number,Y:number,Z:number,r:number,c:number,tube=false){
+    const h=Math.hypot(Y-y,Z-z),angle=Math.atan2(Z-z,Y-y)
+    if(tube)box(x,(y+Y)/2,(z+Z)/2,r,h,r,c,false,angle)
+    else oval(x,(y+Y)/2,(z+Z)/2,r,h+.07,r,c,angle)
+  }
+  function traveller(i:number,bike:boolean){
+    const phase=t*(bike?5:6.1)+i*2.7
+    const bounce=bike?0:.026*Math.cos(2*phase)
+    const hip=bike?.89:.96+bounce
+    const coat=[0x9b4435,0x334354,0x24352e,0x594941,0x998678,0xc68a39,0x646976][i%7]
+    const skin=[0xb88163,0xe2af8d,0x82533c,0xc89474][i%4]
+    const trousers=i%3?0x263344:0x393435
+    const lean=bike?.28:.025
+    oval(0,hip+.28,lean*.5,.442,.72,.282,coat,bike?.47:.045)
+    oval(0,hip+.695,lean,.194,.256,.218,skin)
+    oval(0,hip+.765,lean-.026,.214,.16,.238,bike?pale:trousers)
+    if(i%3===0)oval(0,hip+.29,lean*.5-.158,.32,.49,.21,dark,bike?.47:.045)
+    for(const s of [-1,1]){
+      const stride=Math.sin(phase)*s
+      const lift=Math.cos(phase)*s
+      const footZ=bike?.09+.174*stride:.308*stride
+      const footY=bike?.37+.174*lift:.079+.14*Math.max(0,lift)
+      const kneeY=(hip+footY)*.5
+      const kneeZ=footZ*.5+(bike?.285:.05+.087*Math.max(0,lift))
+      link(s*.092,hip,0,kneeY,kneeZ,.17,trousers)
+      link(s*.092,kneeY,kneeZ,footY,footZ,.135,trousers)
+      oval(s*.092,footY-.012,footZ+.061,.128,.116,.265,i%2?dark:0x9a9893)
+      const elbowZ=bike?.36:lean-.137*stride-.05
+      const handZ=bike?.51:lean-.243*stride+.08
+      const handY=bike?1.07:hip-.087
+      link(s*.21,hip+.48,lean,hip+.19,elbowZ,.14,coat)
+      link(s*.21,hip+.19,elbowZ,handY,handZ,.118,coat)
+      oval(s*.21,handY,handZ,.091,.137,.096,skin)
+      if(bike){
+        local.makeTranslation(0,.35,s*.55).premultiply(pose)
+        rims.setMatrixAt(rims.count,local)
+        rims.setColorAt(rims.count++,colour.set(0x191c20))
+        for(let k=0;k<4;k++)box(0,.35,s*.55,.009,.65,.009,steel,false,phase+k*Math.PI/4)
+      }
+    }
+    if(bike){
+      for(const [a,b,c,d] of [[.35,-.55,.3,.08],[.35,-.55,.8,0],[.8,0,.3,.08],[.8,0,.8,.41],[.3,.08,.8,.41],[.35,.55,1.05,.44]])
+        link(0,a,b,c,d,.041,paint[i%7],true)
+      box(0,1.048,.48,.48,.035,.064,dark)
+      oval(0,.84,0,.19,.09,.28,dark)
     }
   }
   const wakes=ferries.map(()=>new T.Vector3())
   function update(dt:number,driver?:{distance:number,offset:number}){
     t+=dt
     step(t,dt)
-    mesh.count=glow.count=wheels.count=0
+    for(const batch of batches)batch.count=0
     fleet.forEach((v,i)=>{
       // Leave space for the independently controlled car and chase camera.
       if(driver&&driver.offset>-.45&&Math.abs(v.d-driver.distance)<(v.bus?10:6))return
       place(v.d,2)
-      vehicle(v.bus,v.bus?blue:paint[i%paint.length],v.speed<3)
+      vehicle(v.bus?3:i%3,v.bus?blue:paint[i%paint.length],v.d,v.speed<3)
     })
     for(let i=0;i<9;i++){
       place(span+252-((i*56+t*11)%504),i%2?17:21,true)
-      vehicle(false,paint[(i+2)%paint.length])
+      vehicle(i%3,paint[(i+2)%paint.length],t*11)
     }
     crossings.forEach((d,i)=>{
       place(d,0)
@@ -112,15 +182,8 @@ export function mobility(){
     for(let i=0;i<22;i++){
       const bike=i%5===0,dir=i%2?1:-1
       const d=(i*17+t*(bike?4.7:1.38))%108
-      place(dir>0?d:108-d,bike?-5.95:-7.05+(i%3)*.18,dir<0)
-      box(0,1.72,0,.28,.31,.29,0xbc8666)
-      box(0,1.23,0,.45,.69,.32,paint[i%7])
-      for(const s of [-1,1]){
-        box(.27*s,1.22,bike?.17:0,.11,.58,.13,paint[i%7],false,bike?-.69:-s*Math.sin(t*7+i)*.45)
-        box(.105*s,.56,0,.15,.82,.16,dark,false,s*Math.sin(t*7+i)*.44)
-        if(bike)box(0,.46,.54*s,.085,.31,.31,0x34434a,false,0,true)
-      }
-      if(bike)box(0,.74,0,.15,.11,1.14,0xda5320)
+      place(dir>0?d:108-d,bike?-6.04:-7.04+dir*.25,dir<0,.145)
+      traveller(i,bike)
     }
     ferries.forEach(([x,a,b],i)=>{
       const u=(t/(i?160:94)+i*.35)%1
@@ -138,7 +201,7 @@ export function mobility(){
     })
     for(const batch of batches){
       batch.instanceMatrix.needsUpdate=true
-      batch.instanceColor!.needsUpdate=true
+      if(batch.instanceColor)batch.instanceColor.needsUpdate=true
     }
   }
   const steel=0x72828c

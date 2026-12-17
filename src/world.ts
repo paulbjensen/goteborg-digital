@@ -56,14 +56,15 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   sun.shadow.bias=-.00062
   sun.shadow.normalBias=0
   const fill=new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77)
-  const sky=climate(scene,sun,fill,gl),life=mobility()
-  scene.add(ground,sun,sun.target,fill,life.root)
   const night={value:0}
+  const sky=climate(scene,sun,fill,gl),life=mobility(night)
+  scene.add(ground,sun,sun.target,fill,life.root)
   const layers=overlay()
   scene.add(layers.root)
   let moving=true,observing=false,photos=true
   let snapshot:Snapshot|undefined
-  const citySites=landmarks(),deck=road(night)
+  const beam=new T.Vector3(-100,0,0)
+  const citySites=landmarks(),deck=road(night,beam)
   scene.add(citySites,deck)
   const forest=grove(),river=harbour(),frustum=new T.Frustum(),vp=new T.Matrix4()
   const idleWakes=river.uniforms.riverWakes.value
@@ -196,6 +197,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       if(controls.target.distanceTo(flight)<.2)flight=undefined
     }
     const hud=driving&&driver?driver.advance(dt,camera,controls.target):undefined
+    beam.set(hud?.distance??-100,hud?.offset??0,hud?.angle??0)
     if(hud)display(hud)
     else{
       controls.update()

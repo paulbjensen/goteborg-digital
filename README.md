@@ -101,3 +101,9 @@ The viewer generates a shared texture atlas of three deciduous forms, a conifer,
 Zoom in around Centralstationen, then try the test drive in daylight and at night. The building shader combines sun and sky highlights with recessed display windows, door frames and interior lighting. Long ground-level façades on eligible multi-storey blocks receive shopfronts and projecting canopies.
 
 Compact convex masonry footprints can have hipped roofs generated from the nearest eave, with the ridge at the mapped height. Large or irregular buildings and courtyard blocks retain flat, triangulated roofs. At close range the renderer adds roof edging and fits skylights or ventilation units within the largest available triangle incircle. The taller of two sections sharing an identical, same-direction ground-level wall takes precedence. These features are procedural interpretations of the vector footprints. Individual roof styles, shop locations and equipment are illustrative.
+
+## Phase 11 · Street life and night driving
+
+Start **Test drive**, press **C** for the bonnet camera and choose **Night** in the lighting menu. The Polestar beam tracks steering, lane position and the raised road profile. Lamp pools and headlight beams are road shading effects. They do not illuminate nearby walls or cast dynamic shadows.
+
+With **City activity** enabled, the existing simulated traffic uses instanced fastbacks, estates, crossovers and buses. Painted panels, glazing, spinning wheel spokes and contact shading share resources across the fleet. Pedestrians and cyclists follow loops on the raised station pavement. Their strides and pedalling are procedural. The figures and vehicles are illustrative and can overlap. The original guided route and traffic signal logic are unchanged.

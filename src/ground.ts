@@ -109,12 +109,13 @@ export function terrainFinish(mat:T.MeshLambertMaterial,layer:ReturnType<typeof 
   }
 }
 
-export function roadFinish(mat:T.MeshLambertMaterial,night:{value:number}){
+export function roadFinish(mat:T.MeshLambertMaterial,night:{value:number},beam:T.Vector3){
   mat.onBeforeCompile=shader=>{
     shader.vertexShader='attribute vec2 lane; varying vec2 roadUV; varying vec2 groundXZ;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\n groundXZ=position.xz; roadUV=lane;')
     shader.uniforms.deckNight=night
-    shader.fragmentShader=noise+'uniform float deckNight; varying vec2 roadUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.uniforms.driverBeam={value:beam}
+    shader.fragmentShader=noise+'uniform vec3 driverBeam; uniform float deckNight; varying vec2 roadUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=groundXZ;
       float px=length(fwidth(p));
@@ -131,7 +132,22 @@ export function roadFinish(mat:T.MeshLambertMaterial,night:{value:number}){
       }else if(x<5.)diffuseColor.rgb*=1.-joint*.46+.23*stone+.1*weather;
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
-      if(x>99.5)totalEmissiveRadiance+=deckNight*(x>100.5?vec3(6.,.04,.01):vec3(2.6,1.67,.79));
+      if(x>99.5){
+        vec3 lamp=x>101.5?vec3(4.,3.45,2.54):x>100.5?vec3(6.,.04,.01):vec3(2.6,1.67,.79);
+        totalEmissiveRadiance+=deckNight*lamp;
+      }else if(x<5. && deckNight>0.){
+        // Road coordinates follow the grade and keep the light pools on
+        // the raised deck without adding a light per lamp to the scene.
+        float along=mod(roadUV.y+18.,36.)-18.;
+        vec2 pole=vec2((roadUV.x+3.1)/5.8,along/9.3);
+        float pool=exp(-dot(pole,pole));
+        float d=roadUV.y-driverBeam.x;
+        float side=abs(roadUV.x-driverBeam.y-clamp(d,0.,20.)*driverBeam.z);
+        float spread=.49+max(0.,d)*.19;
+        float cone=1.-smoothstep(spread*.41,spread,abs(side-.72));
+        cone*=smoothstep(1.7,4.2,d)*(1.-smoothstep(9.,30.,d));
+        totalEmissiveRadiance+=deckNight*diffuseColor.rgb*(vec3(.95,.74,.48)*pool+vec3(1.46,1.54,1.65)*cone);
+      }
     `)
   }
 }

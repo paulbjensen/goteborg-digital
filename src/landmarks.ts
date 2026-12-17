@@ -137,7 +137,7 @@ export function landmarks(){
     }
     for(const d of [44,47,50,53,56]){
       add(d,-8.4,1.64,.12,3,.12,steel)
-      add(d,-6.5,1.64,.12,3,.12,steel)
+      add(d,-6.37,1.64,.12,3,.12,steel)
     }
     add(50,-7.44,3.18,2.65,.18,12.6,steel)
     add(50,-6.12,3.18,.08,.2,12.6,0x2a9fc3)

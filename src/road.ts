@@ -2,12 +2,13 @@ import {roadFinish} from './ground'
 import * as T from 'three'
 import {frame,length,span} from './route'
 
-export function road(night={value:0}){
+export function road(night={value:0},beam=new T.Vector3(-100,0,0)){
   const group=new T.Group()
   const lanes:number[]=[],vertices:number[]=[],colors:number[]=[]
   const color=new T.Color()
   function quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,tone:number,lateral=99,right=99,at=0){
     if(tone===0xf44028)lateral=right=101
+    if(tone===0xfff2d8)lateral=right=102
     color.set(tone)
     for(const v of [a,b,c,a,c,d]){
       lanes.push(v===a||v===b?lateral:right,v===a||v===d?at:at+1)
@@ -44,7 +45,8 @@ export function road(night={value:0}){
     }
     if(d%36===0){
       box(d,-4.75,.12,.15,7,.15,0x47535b)
-      box(d,-3.9,7,.1+1.8,.12,.25,0x3e4549)
+      box(d,-3.9,7,1.9,.12,.25,0x3e4549)
+      box(d,-3.28,6.91,.56,.09,.22,0xfff2d8)
     }
     if(bridge&&d%44===0&&Math.abs(d-span)>42)box(d,0,-a.point.y,2.4,a.point.y,1.6,0xb7bdbe,6)
   }
@@ -72,7 +74,7 @@ export function road(night={value:0}){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  roadFinish(mesh.material,night)
+  roadFinish(mesh.material,night,beam)
   mesh.receiveShadow=true
   group.add(mesh)
   return group
