@@ -206,7 +206,7 @@ export function mobility(night={value:0}){
   }
   const steel=0x72828c
   update(0)
-  return {root,wakes,update,dispose(){
+  return {root,wakes,update,get time(){return t},dispose(){
     for(const batch of batches){batch.geometry.dispose();batch.material.dispose();batch.dispose()}
   }}
 }

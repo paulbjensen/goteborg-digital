@@ -1,9 +1,10 @@
+import {director,film} from './watch'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {frame,journey,length,span} from './route'
 
 
-export type HUD={angle:number,offset:number,speed:number,distance:number,place:string,view:string,contact:boolean}
+export type HUD={watching:boolean,paused:boolean,angle:number,offset:number,speed:number,distance:number,place:string,view:string,contact:boolean}
 const views=['Chase','Bonnet','Aerial']
 const inputs=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space','KeyC','KeyR','Escape'])
 export async function makeDrive(){
@@ -33,9 +34,23 @@ export async function makeDrive(){
   car.add(contact)
   root.add(car)
   const physics=journey(),keys=new Set<string>()
-  let view=0
+  let view=0,watching=false,paused=false
+  const auto=director()
+  function reset(watch=false){
+    keys.clear()
+    physics.reset()
+    auto.reset()
+    watching=watch
+    paused=false
+    view=0
+  }
+  function takeover(){watching=paused=false;keys.clear()}
   function key(e:KeyboardEvent){
     if(!inputs.has(e.code)||e.ctrlKey||e.metaKey||e.altKey)return
+    if(watching){
+      if(e.type==='keydown'&&!e.repeat&&e.code==='KeyR')reset(true)
+      return
+    }
     e.preventDefault()
     if(e.type==='keyup')keys.delete(e.code)
     else{
@@ -44,15 +59,18 @@ export async function makeDrive(){
       if(!e.repeat&&e.code==='KeyR')physics.reset()
     }
   }
-  function advance(dt:number,camera:T.PerspectiveCamera,target:T.Vector3):HUD{
-    const {distance:d,angle,offset,steer,speed,contact}=physics.step(dt,keys)
+  function advance(dt:number,camera:T.PerspectiveCamera,target:T.Vector3,time?:number):HUD{
+    const {distance:d,angle,offset,steer,speed,contact}=physics.step(paused?0:dt,keys,watching?(at,v)=>auto.pace(at,v,time):undefined)
     const f=frame(d)
     car.position.copy(f.at(offset,.026))
     car.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(f.left,f.up,f.forward))
     car.rotateY(angle)
     for(const wheel of tyres)wheel.rotation.set(d/.352,wheel.name.includes('Front')?steer:0,0,'YXZ')
     target.copy(car.position)
-    if(view===2){
+    let shot=views[view]
+    if(!watching&&camera.fov!==59){camera.fov=59;camera.updateProjectionMatrix()}
+    if(watching)shot=film(camera,d)
+    else if(view===2){
       camera.position.copy(f.at(offset,44)).addScaledVector(f.forward,-21)
       camera.lookAt(frame(d+7).point)
     }else if(view===1){
@@ -63,9 +81,9 @@ export async function makeDrive(){
       camera.lookAt(f.at(offset,.81).addScaledVector(f.forward,3.3))
     }
     const place=d===length?'Backaplan · Arrived':d<span-290?'Centralstationen':d<span+290?'Hisingsbron':d<length-420?'Hisingen':'Backaplan'
-    return {angle,offset,speed:Math.round(speed*3.6),distance:d,place,view:views[view],contact}
+    return {angle,offset,speed:Math.round(speed*3.6),distance:d,place,view:shot,contact,watching,paused}
   }
-  return {root,key,advance,clear:()=>keys.clear(),reset(){keys.clear();physics.reset();view=0},
+  return {root,key,advance,clear:()=>keys.clear(),reset,takeover,pause(){if(watching)paused=!paused},
     dispose(){
       root.removeFromParent()
       shade.dispose()

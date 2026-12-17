@@ -125,3 +125,11 @@ The HDR pass renders the city once at up to about 2.1 megapixels. Opposing depth
 Choose **City tour** for a looping 2 minute 15 second flight through Centralstationen, Lilla Bommen, Hisingsbron, Göta älv, Karlatornet and Lindholmen. Try Golden hour or Night rain in the lighting menu as the camera moves. The tour uses the live city renderer and the existing tile cache.
 
 **Pause** holds the camera while the city keeps moving. Use the previous and next buttons or the left and right arrow keys to step between shots, even when paused. **End tour** or **Esc** returns to the previous map view. The camera follows hand-authored arcs without collision detection.
+
+## Phase 15 · Watch drive
+
+Choose **Watch drive** beside City tour to follow the Polestar 2 from Centralstationen to Backaplan. Eight camera setups cut by route position, including a fixed pan across Hisingsbron. Weather and lighting remain adjustable throughout.
+
+**Pause** holds the car, camera and simulated traffic. **Replay** or **R** returns the car to the start, keeping the current city clock. **Take over** switches to manual chase view at the current position and speed. **End drive** or **Esc** returns to the map.
+
+The demonstration stays in the right lane and slows for curves and simulated traffic signals, with a 50 km/h cruise limit. Turning City activity off also disables signal stops. Other vehicles follow their own lane. There is no obstacle detection and foreground objects such as bridge towers can briefly pass in front of the camera.

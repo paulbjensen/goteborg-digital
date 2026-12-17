@@ -231,7 +231,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       camera.position.add(delta)
       if(controls.target.distanceTo(flight)<.2)flight=undefined
     }
-    const hud=driving&&driver?driver.advance(dt,camera,controls.target):undefined
+    const hud=driving&&driver?driver.advance(dt,camera,controls.target,moving&&!observing?life.time:undefined):undefined
     beam.set(hud?.distance??-100,hud?.offset??0,hud?.angle??0)
     if(tour)tour.advance(dt)
     else if(hud)display(hud)
@@ -243,7 +243,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       camera.position.y+=correction
       camera.position.y=Math.max(camera.position.y,groundAt(camera.position.x,camera.position.z)+6)
     }
-    if(moving&&!observing)life.update(dt,hud)
+    if(moving&&!observing&&!hud?.paused)life.update(dt,hud)
     if(!driving)layers.scale(camera.position.distanceTo(controls.target))
     forest.wind.value+=dt*(forest.snow.value?1.55:1)
     sky.update(dt,camera.position.distanceTo(controls.target),camera.position)
@@ -305,7 +305,10 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     stopTour,
     pauseTour(){tour?.pause()},
     skipShot(step:number){tour?.skip(step);stream()},
-    async drive(){
+    pauseDrive(){driver?.pause()},
+    replay(){driver?.reset(true)},
+    takeover(){driver?.takeover()},
+    async drive(watch=false){
       if(driving||tour)return
       if(!driver){
         driver=await (await import('./drive')).makeDrive()
@@ -318,7 +321,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       camera.near=.23;camera.fov=59
       camera.updateProjectionMatrix()
       scene.add(driver.root)
-      driver.reset()
+      driver.reset(watch)
       driving=true
       display(driver.advance(0,camera,controls.target))
       stream()

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Vector3,Vector2,ShapeUtils} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/tour'; export * from './src/photography'; export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {cityTour,shots,tourPose,photoSize,photography,surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/watch'; export * from './src/tour'; export * from './src/photography'; export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {director,film,crossings,cityTour,shots,tourPose,photoSize,photography,surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -407,4 +407,43 @@ test('Tour arcs stay above terrain and keep the landmark centred',()=>{
      assert.ok(y>groundAt(x,z)+15,shot.name)
    }
  })
+})
+
+test('Watch drive follows the right lane, waits for green and brakes to a finish',()=>{
+ for(const [fps,start] of [[15,0],[30,12],[60,26],[20,undefined]]){
+   const auto=director(),car=journey(),keys=new Set()
+   let d=0,stopped=false,speed=0
+   for(let i=0;i<fps*320&&d<length;i++){
+     const now=start===undefined?undefined:start+i/fps
+     const next=car.step(1/fps,keys,(at,v)=>auto.pace(at,v,now))
+     assert.ok(next.distance>=d&&next.speed<=50/3.6+.001&&next.offset===-2&&!next.contact)
+     if(now!==undefined)crossings.forEach((line,j)=>{
+       if(d<=line-4.5&&next.distance>line-4.5)assert.notEqual(signal(now,j),'red')
+     })
+     if(next.distance===80.5&&next.speed===0)stopped=true
+     if(next.distance===length)assert.ok(speed<1)
+     d=next.distance
+     speed=next.speed
+   }
+   if(start===0)assert.ok(stopped)
+   assert.equal(d,length)
+   assert.equal(speed,0)
+ }
+})
+
+test('Watch cameras frame the Polestar in portrait and landscape',()=>{
+ for(const aspect of [.46,1.78]){
+   const camera=new PerspectiveCamera(59,aspect,.23,13000)
+   const views=new Set()
+   for(let d=0;d<length;d+=3){
+     views.add(film(camera,d))
+     camera.updateMatrixWorld()
+     const f=frame(d)
+     for(const side of [-1,1])for(const end of [-2.31,2.31])for(const y of [0,1.5]){
+       const p=f.at(-2+side,y).addScaledVector(f.forward,end).project(camera)
+       assert.ok(Math.abs(p.x)<1&&Math.abs(p.y)<1&&p.z<1,JSON.stringify({d,aspect,p}))
+     }
+   }
+   assert.ok(views.size>=7)
+ }
 })

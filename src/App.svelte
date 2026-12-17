@@ -9,11 +9,11 @@
   import type {HUD} from './drive'
   import {length} from './route'
   let hud=$state<HUD|null>(null),loading=$state(false),error=$state(false)
-  async function drive(){
+  async function drive(watch=false){
     twinOpen=false
     loading=true
     error=false
-    try{await city.drive()}catch(e){console.error(e);error=true}
+    try{await city.drive(watch)}catch(e){console.error(e);error=true}
     finally{loading=false}
   }
   let canvas:HTMLCanvasElement
@@ -56,17 +56,27 @@
   </div>
 {:else if hud}
   <button class="exit" onclick={()=>city.end()}>End drive　Esc</button>
+  {#if hud.watching}
+    <div class="watch" role="group" aria-label="Watch drive controls">
+      {#if hud.distance<length}
+        <button onclick={()=>city.pauseDrive()}>{hud.paused?'Resume':'Pause'}</button>
+        <button class="take" onclick={()=>city.takeover()}>Take over</button>
+      {/if}
+      <button onclick={()=>city.replay()}>Replay</button>
+    </div>
+  {/if}
   <article>
     <div>{hud.place} · {hud.view}</div>
     <b>{Math.abs(hud.speed)}</b> km/h　{hud.speed<0?'R':'D'}
     <progress max={length} value={hud.distance} aria-label="Route progress"></progress>
-    {hud.contact?'Kerb · steer away':Math.ceil(length-hud.distance)+' m to Backaplan'}
+    {hud.watching&&hud.distance===length?'Journey complete':hud.watching&&hud.speed===0&&hud.distance>1&&!hud.paused?'Waiting for green':hud.contact?'Kerb · steer away':Math.ceil(length-hud.distance)+' m to Backaplan'}
   </article>
 {:else if city}
   <button class="tour" disabled={loading||!s.active} onclick={()=>{twinOpen=false;city.startTour()}}>
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="#ff9869" d="M3 1L15 8 3 15Z"/></svg>City tour
   </button>
-  <button class="start" disabled={failed||loading||!s.active} onclick={drive}>
+  <button class="watchStart" disabled={failed||loading||!s.active} onclick={()=>drive(true)}>Watch drive</button>
+  <button class="start" disabled={failed||loading||!s.active} onclick={()=>drive()}>
     {loading?'Loading Polestar 2…':error?'Retry drive':'Test drive → Backaplan'}
   </button>
 <section>
@@ -81,7 +91,7 @@
   {/each}
 </nav>
 {/if}
-<footer><div>{tour?'← / → Change shot · Esc exit':hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
+<footer><div>{tour?'← / → Change shot · Esc exit':hud?.watching?'Centralstationen → Backaplan · R replay · Esc exit':hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
 <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html">Göteborgs Stad</a> · <a href="https://opengeodata.goteborg.se/files/ortofoto/2021/ortofoto_2021.html">Ortofoto 2021</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <style>
 :global(body){font:14px Arial,sans-serif;background:#dae5eb;color:white;overflow:hidden}
@@ -132,4 +142,12 @@ progress{display:block;width:100%;height:7px;accent-color:#ff8456;margin:4px 0 1
 @keyframes reveal{from{opacity:1}to{opacity:0}}
 @media(max-width:720px){.tour{left:8px;bottom:106px}.transport{flex-wrap:wrap;width:265px;justify-content:center;bottom:40px}.caption{width:100%;justify-content:center;padding:7px}}
 @media(prefers-reduced-motion:reduce){.fade{display:none}}
+.watchStart,.watch{position:fixed;display:flex;background:#11232bf5;box-shadow:0 6px 24px #102e4330;border-radius:12px}
+.watchStart{bottom:122px;left:151px}
+.watchStart:hover{background:#244153}
+.watch{bottom:52px;left:50%;transform:translateX(-50%);padding:5px;white-space:nowrap}
+.take{background:#ff8456;color:#12242c}
+.take:hover{background:#ffa381}
+@media(max-width:820px){.watch{bottom:35px}article{bottom:104px}}
+@media(max-width:720px){.watchStart{bottom:106px;left:122px}}
 </style>
