@@ -4,7 +4,7 @@ import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {frame,journey,length,span} from './route'
 
 
-export type HUD={speed:number,distance:number,place:string,view:string,contact:boolean}
+export type HUD={offset:number,speed:number,distance:number,place:string,view:string,contact:boolean}
 const views=['Chase','Bonnet','Aerial']
 const inputs=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space','KeyC','KeyR','Escape'])
 export async function makeDrive(gl:T.WebGLRenderer){
@@ -70,7 +70,7 @@ export async function makeDrive(gl:T.WebGLRenderer){
       camera.lookAt(f.at(offset,.81).addScaledVector(f.forward,3.3))
     }
     const place=d===length?'Backaplan · Arrived':d<span-290?'Centralstationen':d<span+290?'Hisingsbron':d<length-420?'Hisingen':'Backaplan'
-    return {speed:Math.round(speed*3.6),distance:d,place,view:views[view],contact}
+    return {offset,speed:Math.round(speed*3.6),distance:d,place,view:views[view],contact}
   }
   return {root,key,advance,clear:()=>keys.clear(),reset(){keys.clear();physics.reset();view=0},
     dispose(){

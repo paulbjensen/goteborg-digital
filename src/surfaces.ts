@@ -2,11 +2,12 @@ import * as T from 'three'
 
 // Surface codes share one draw call per detail band. Wall coordinates count
 // complete bays and floors, so windows always end at a building corner.
-export function finish(material:T.MeshLambertMaterial){
+export function finish(material:T.MeshLambertMaterial,night={value:0}){
   material.onBeforeCompile=shader=>{
+    shader.uniforms.cityNight=night
     shader.vertexShader='attribute vec3 surface; varying vec3 vPattern; varying vec3 vCity;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vPattern=surface; vCity=position;')
-    shader.fragmentShader='varying vec3 vPattern; varying vec3 vCity;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='uniform float cityNight; varying vec3 vPattern; varying vec3 vCity;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 uvCity=vPattern.xy;
       float style=vPattern.z;
@@ -36,6 +37,14 @@ export function finish(material:T.MeshLambertMaterial){
         diffuseColor.rgb*=1.+.07*waves*(1.-smoothstep(.035,.18,max(pixel.x,pixel.y)));
       }else if(style>4.5){
         diffuseColor.rgb*=1.-.24*(1.-smoothstep(0.,.04+pixel.x,min(grid.x,1.-grid.x)))*detail;
+      }
+    `).replace('#include <emissivemap_fragment>',`
+      #include <emissivemap_fragment>
+      if(style>.5 && style<3.5 && cityNight>0.){
+        float lit=fract(sin(dot(floor(uvCity),vec2(57.17,31.2)))*1728.);
+        vec2 opening=abs(grid-.5);
+        if(lit>.61 && opening.x<.27 && opening.y<.29)
+          totalEmissiveRadiance+=vec3(.92,.56,.23)*detail*cityNight;
       }
     `)
   }

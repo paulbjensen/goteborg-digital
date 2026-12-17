@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -86,4 +86,43 @@ test('Trees use the near band and release their buffers on eviction',()=>{
  trees.geometry.addEventListener('dispose',()=>released=true)
  tile.dispose()
  assert.ok(released)
+})
+
+test('Traffic queues at red, restarts at green and keeps gaps for a full circuit',()=>{
+ const {fleet,step}=traffic()
+ const dt=1/30
+ for(let i=0;i<30*340;i++){
+   step(i*dt,dt)
+   if(i===390){
+     assert.equal(signal(i*dt,0),'red')
+     assert.ok(Math.abs(fleet[0].d-80.7)<.01)
+   }
+   if(i===540)assert.ok(fleet[0].d>85)
+   fleet.forEach((v,j)=>{
+     const next=fleet[(j+1)%fleet.length]
+     assert.ok((next.d-v.d+length)%length>=(next.bus?6:2.3)+(v.bus?6:2.3)+1.99)
+   })
+ }
+})
+test('Mobile scene fits its allocated instance buffers with and without a driver',()=>{
+ const life=mobility()
+ for(const driver of [undefined,{distance:80,offset:2}]){
+   life.update(.04,driver)
+   for(const batch of life.root.children){
+     assert.ok(batch.count>0 && batch.count<=batch.instanceMatrix.count)
+     assert.ok(batch.instanceMatrix.array.every(Number.isFinite))
+   }
+ }
+ life.dispose()
+})
+test('Gothenburg solar angle, precipitation and offline weather fallback',()=>{
+ const day=new Date('2026-06-21T11:00:00Z'),night=new Date('2026-12-21T23:00:00Z')
+ assert.ok(solar(day).y>.8&&solar(night).y<0)
+ const w=parseWeather({current:{temperature_2m:-2,precipitation:1,cloud_cover:87,weather_code:73}})
+ assert.equal(conditions('Live Göteborg',w,day).snowy,true)
+ assert.equal(conditions('Live Göteborg',undefined,night).daylight,0)
+ assert.equal(conditions('Live Göteborg',undefined,day).wet,false)
+ assert.throws(()=>parseWeather({current:{}}))
+ assert.equal(conditions('Rain').wet,true)
+ assert.equal(conditions('Daylight',w).wet,false)
 })

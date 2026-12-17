@@ -1,4 +1,5 @@
 <script lang="ts">
+  import CityControls from './CityControls.svelte'
   import {onMount} from 'svelte'
   import {world,places,type Stats} from './world'
   import type {HUD} from './drive'
@@ -11,7 +12,7 @@
     finally{loading=false}
   }
   let canvas:HTMLCanvasElement
-  let city:ReturnType<typeof world>
+  let city=$state<ReturnType<typeof world>>()!
   let s=$state<Stats>({active:0,fps:0,mb:0,failed:0,pending:0,alt:0})
   let details=$state(false),failed=$state(false),selected=$state(0)
   onMount(()=>{
@@ -26,6 +27,7 @@
 {#if details}<div>{s.mb} MB geometry<br/>{s.alt} m altitude<br/>{s.pending} requests<br/>{s.failed} unavailable</div>{/if}
 {#if s.failed}<button onclick={()=>city?.retry()}>Retry missing tiles</button>{/if}
 </aside>
+{#if city}<CityControls {city}/>{/if}
 {#if failed}<strong>WebGL 2 is required to explore the city.</strong>
 {:else if !s.active}<strong>{s.failed?'Map unavailable':'Loading city…'}</strong>
 {:else if !hud}<span aria-hidden="true"></span>{/if}
@@ -59,7 +61,7 @@
 canvas{width:100vw;height:100dvh;display:block}
 header,aside,nav,section,strong{position:fixed;background:#11232bf5;box-shadow:0 6px 24px #102e4330;border-radius:14px}
 header{left:20px;top:20px;display:flex;align-items:center;gap:12px;padding:12px 19px;font-size:21px;letter-spacing:-.7px}
-aside{right:20px;top:20px;font:12px monospace}
+aside{z-index:4;right:20px;top:20px;font:12px monospace}
 aside div{padding:0 15px 12px;line-height:1.75;color:#c5d5db}
 i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#76dbac;margin-right:8px}
 .warn{background:#ff7240}

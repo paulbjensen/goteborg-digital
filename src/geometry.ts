@@ -5,7 +5,7 @@ import {decodeTile,ox,oy,size,type CityMap} from './tiles'
 
 // One batch per tile and detail band. The low band keeps the skyline
 // and major transport links, with small buildings filled in nearby.
-export function buildTile(bytes:Uint8Array,x:number,y:number){
+export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0}){
   const data:CityMap={buildings:[],streets:[]}
   decodeTile(bytes,x,y,data)
   const root=new T.Group()
@@ -13,7 +13,7 @@ export function buildTile(bytes:Uint8Array,x:number,y:number){
   const planes=[new T.Plane(new T.Vector3(1,0,0),-west),new T.Plane(new T.Vector3(-1,0,0),west+size),
     new T.Plane(new T.Vector3(0,0,1),-north),new T.Plane(new T.Vector3(0,0,-1),north+size)]
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,clippingPlanes:planes,clipShadows:true})
-  finish(material)
+  finish(material,night)
   const layers=[0,1].map(()=>({p:[] as number[],uv:[] as number[],c:[] as number[]}))
   let batch=layers[0]
   const color=new T.Color()

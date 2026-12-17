@@ -1,3 +1,5 @@
+import {mobility} from './mobility'
+import {climate,type Preset,type Weather} from './climate'
 import {landmarks} from './landmarks'
 import {road} from './road'
 import * as T from 'three'
@@ -43,7 +45,11 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   sun.shadow.camera.updateProjectionMatrix()
   sun.shadow.bias=-.00062
   sun.shadow.normalBias=0
-  scene.add(ground,sun,sun.target,new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77))
+  const fill=new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77)
+  const sky=climate(scene,sun,fill),life=mobility()
+  scene.add(ground,sun,sun.target,fill,life.root)
+  const night={value:0}
+  let moving=true
   const citySites=landmarks(),deck=road()
   scene.add(citySites,deck)
   camera.position.set(425,625,550)
@@ -81,7 +87,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       if(!res.ok)throw Error(String(res.status))
       const bytes=new Uint8Array(await res.arrayBuffer())
       if(!alive||controller.signal.aborted)return
-      const tile=buildTile(bytes,i,j)
+      const tile=buildTile(bytes,i,j,night)
       cache.set(key,tile)
       scene.add(tile.root)
       shadow()
@@ -122,12 +128,12 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
     if(t.distanceTo(anchor)>80){
       anchor.copy(t)
+      sun.position.sub(sun.target.position).add(t)
       sun.target.position.copy(t)
-      sun.position.set(t.x-1100,1450,t.z+520)
       shadow()
     }
     fog.near=range*1.1
-    fog.far=range+(range>950?2550:1360)
+
   }
   let driver:Awaited<ReturnType<typeof import('./drive').makeDrive>>|undefined
   let driving=false
@@ -167,8 +173,11 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       camera.position.add(delta)
       if(controls.target.distanceTo(flight)<.2)flight=undefined
     }
-    if(driving&&driver)display(driver.advance(dt,camera,controls.target))
+    const hud=driving&&driver?driver.advance(dt,camera,controls.target):undefined
+    if(hud)display(hud)
     else controls.update()
+    if(moving)life.update(dt,hud)
+    sky.update(dt,camera.position.distanceTo(controls.target))
     if(!last||time-last>100){stream();last=time}
     gl.render(scene,camera)
     frames++
@@ -181,6 +190,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
   })
   return {
+    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);shadow()},
+    movement(on:boolean){moving=on;life.root.visible=on},
     async drive(){
       if(driving)return
       if(!driver){
@@ -210,6 +221,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     dispose(){
       alive=false
       driver?.dispose()
+      life.dispose();sky.dispose()
       for(const obj of [...citySites.children,...deck.children]){
         const mesh=obj as T.Mesh<T.BufferGeometry,T.Material>
         if(mesh instanceof T.InstancedMesh)mesh.dispose()

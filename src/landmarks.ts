@@ -113,14 +113,6 @@ export function landmarks(){
       for(const s of [-1,1])for(let i=-5;i<=5;i++)
         add(d+i*6,s<0?-5.25:26.3,.52,.16,.25,5.9,cream)
     }
-    // A parked blue and white articulated tram on the level lift span.
-    for(const d of [span-10,span,span+10]){
-      add(d,11.75,1.7,2.55,2.9,9.84,0x327db1)
-      add(d,11.75,2.18,2.59,1.42,9.9,0x223541)
-      add(d,11.75,3.13,2.6,.53,9.95,cream)
-      add(d,11.75,3.53,2,.3,5,0x839295)
-      for(let j=-4;j<=4;j+=2)add(d+j,11.75,2.2,2.63,1.45,.12,steel)
-    }
     finish()
   }
   {
