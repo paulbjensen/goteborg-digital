@@ -1,3 +1,4 @@
+import {photography} from './photography'
 import {roadMirror,surfaceState,type Finish} from './weatherSurface'
 import {grove,seasons,type Season} from './foliage'
 import {harbour} from './river'
@@ -58,6 +59,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   sun.shadow.normalBias=0
   const fill=new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77)
   const night={value:0}
+  const supportsPhoto=gl.extensions.has('EXT_color_buffer_float')
+  let lens=supportsPhoto?photography(gl,night):undefined
   const sky=climate(scene,sun,fill,gl),life=mobility(night)
   scene.add(ground,sun,sun.target,fill,life.root)
   const layers=overlay()
@@ -230,7 +233,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     river.uniforms.riverWakes.value=life.root.visible?life.wakes:idleWakes
     river.update(dt,gl,scene,camera,waterVisible)
     mirror.update(dt,gl,scene,camera,deck,coverage.x?hud?.distance:undefined)
-    gl.render(scene,camera)
+    if(lens)lens.render(scene,camera)
+    else gl.render(scene,camera)
     frames++
     if(time-start>450){
       report({ground:elevation(controls.target.x,controls.target.z),fps:Math.round(1000*frames/(time-start)),alt:Math.round(camera.position.y),
@@ -242,6 +246,11 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   })
   return {
     conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);weatherState=conditions(mode,weather);settle();shadow()},
+    supportsPhoto,
+    photographic(on:boolean){
+      if(on&&supportsPhoto)lens??=photography(gl,night)
+      else {lens?.dispose();lens=undefined}
+    },
     surface(value:Finish){finish=value;settle()},
     season(value:Season){forest.season.value=seasons.indexOf(value)},
     reflections(on:boolean){river.toggle(on)},
@@ -298,6 +307,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     retry(){errors.clear();remote=undefined},
     dispose(){
       alive=false
+      lens?.dispose()
       driver?.dispose()
       layers.dispose();life.dispose();sky.dispose();river.dispose();mirror.dispose()
       for(const obj of [...citySites.children,...deck.children]){

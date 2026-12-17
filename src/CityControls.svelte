@@ -5,6 +5,7 @@
   import {presets,fetchWeather,type Weather,type Preset} from './climate'
   import type {world} from './world'
   let {city,observing}:{city:ReturnType<typeof world>,observing:boolean}=$props()
+  let photographic=$state(true)
   let surface=$state<Finish>('Automatic')
   let foliage=$state<Season>('Summer')
   let open=$state(false),reflections=$state(true),photos=$state(true),moving=$state(true),mode=$state<Preset>('Daylight')
@@ -62,6 +63,10 @@
       <small>Central Göteborg · April 2021</small>
       <label class="photo"><input type="checkbox" checked={reflections} onchange={e=>{reflections=e.currentTarget.checked;city.reflections(reflections)}}/>Water reflections</label>
       <small>Reflect the skyline and bridge</small>
+      {#if city.supportsPhoto}
+        <label class="photo"><input type="checkbox" checked={photographic} onchange={e=>{photographic=e.currentTarget.checked;city.photographic(photographic)}}/>Photographic rendering</label>
+        <small>Contact shadows, light bloom and colour grading</small>
+      {/if}
       <label class="photo">Foliage
         <select bind:value={foliage} onchange={e=>city.season(e.currentTarget.value as Season)}>
           {#each seasons as season}<option value={season}>{season}</option>{/each}

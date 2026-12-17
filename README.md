@@ -113,3 +113,9 @@ With **City activity** enabled, the existing simulated traffic uses instanced fa
 Choose **Night rain** and start **Test drive** to see lit windows reflected in puddles. Press **C** for the bonnet view. For a sunset after rain, choose **Golden hour** and set **Surfaces** to **Wet**. Return to **Automatic** to follow the selected preset or live weather. **Snow** adds coverage to roofs, trees and verges, with worn wheel paths along the driving route. Pair it with **Winter** foliage for bare branches.
 
 The map uses surface shading. Low driving views on wet roads also capture a reflection up to 24 times per second at a maximum of 768 pixels on the long edge. A single plane follows the local road slope, so distant reflections can drift over changes in gradient. Tyre paths are procedural and the weather does not change driving grip.
+
+## Phase 13 · Photographic rendering
+
+Open the lighting menu and toggle **Photographic rendering** to compare the city with and without screen-space contact shading, highlight bloom, a subtle colour grade and corner falloff. Try **Night rain** from the bonnet camera. The effect defaults on when float colour buffers are supported. Turn it off for native canvas resolution and lower GPU load.
+
+The HDR pass renders the city once at up to about 2.1 megapixels. Opposing depth samples estimate contact shading at the current camera scale. Hidden geometry cannot contribute, and silhouettes can show slight halos. Bloom runs at quarter width and height before ACES tone mapping. The map controls and driving HUD stay outside the effect.
