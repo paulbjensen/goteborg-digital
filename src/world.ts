@@ -1,3 +1,5 @@
+import {overlay} from './overlay'
+import {baseline,type Snapshot} from './feeds'
 import {mobility} from './mobility'
 import {climate,type Preset,type Weather} from './climate'
 import {landmarks} from './landmarks'
@@ -49,7 +51,10 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   const sky=climate(scene,sun,fill),life=mobility()
   scene.add(ground,sun,sun.target,fill,life.root)
   const night={value:0}
-  let moving=true
+  const layers=overlay()
+  scene.add(layers.root)
+  let moving=true,observing=false
+  let snapshot:Snapshot|undefined
   const citySites=landmarks(),deck=road()
   scene.add(citySites,deck)
   camera.position.set(425,625,550)
@@ -75,7 +80,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     const controller=new AbortController()
     pending.set(key,controller)
     try{
-      let url='/tiles/'+key+'.pbf'
+      let url=snapshot&&snapshot.id!==baseline?'/api/twin/'+snapshot.id+'/'+key+'.pbf':'/tiles/'+key+'.pbf'
       if(Math.abs(i-8736)>1||Math.abs(j-4959)>1){
         remote??=fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(9000)})
           .then(r=>r.json()).then(data=>data.tiles[0])
@@ -176,7 +181,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     const hud=driving&&driver?driver.advance(dt,camera,controls.target):undefined
     if(hud)display(hud)
     else controls.update()
-    if(moving)life.update(dt,hud)
+    if(moving&&!observing)life.update(dt,hud)
+    if(!driving)layers.scale(camera.position.distanceTo(controls.target))
     sky.update(dt,camera.position.distanceTo(controls.target))
     if(!last||time-last>100){stream();last=time}
     gl.render(scene,camera)
@@ -191,7 +197,22 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   })
   return {
     conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);shadow()},
-    movement(on:boolean){moving=on;life.root.visible=on},
+    movement(on:boolean){moving=on;life.root.visible=on&&!observing},
+    layers,
+    observe(on:boolean){observing=on;life.root.visible=moving&&!on},
+    locate(lat:number,lon:number){flight=project(lat,lon)},
+    centre(){const {x,z}=controls.target;return {x,z}},
+    snapshot(next?:Snapshot){
+      if(snapshot?.id===next?.id)return
+      snapshot=next
+      for(const c of pending.values())c.abort()
+      for(const tile of cache.values())tile.dispose()
+      cache.clear()
+      errors.clear()
+      remote=next?.template?Promise.resolve(next.template):undefined
+      stream()
+      shadow()
+    },
     async drive(){
       if(driving)return
       if(!driver){
@@ -221,7 +242,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     dispose(){
       alive=false
       driver?.dispose()
-      life.dispose();sky.dispose()
+      layers.dispose();life.dispose();sky.dispose()
       for(const obj of [...citySites.children,...deck.children]){
         const mesh=obj as T.Mesh<T.BufferGeometry,T.Material>
         if(mesh instanceof T.InstancedMesh)mesh.dispose()

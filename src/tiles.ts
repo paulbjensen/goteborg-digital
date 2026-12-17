@@ -11,7 +11,7 @@ export function project(lat:number,lon:number){
 
 // Minimal read-only protobuf reader for OpenMapTiles building and
 // transportation features plus water and green spaces.
-class Reader {
+export class Reader {
   offset=0
   constructor(readonly bytes:Uint8Array){}
   get more(){return this.offset<this.bytes.length}

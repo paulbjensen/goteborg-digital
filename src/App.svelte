@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Twin from './Twin.svelte'
   import CityControls from './CityControls.svelte'
   import {onMount} from 'svelte'
   import {world,places,type Stats} from './world'
@@ -6,6 +7,7 @@
   import {length} from './route'
   let hud=$state<HUD|null>(null),loading=$state(false),error=$state(false)
   async function drive(){
+    twinOpen=false
     loading=true
     error=false
     try{await city.drive()}catch(e){console.error(e);error=true}
@@ -14,6 +16,7 @@
   let canvas:HTMLCanvasElement
   let city=$state<ReturnType<typeof world>>()!
   let s=$state<Stats>({active:0,fps:0,mb:0,failed:0,pending:0,alt:0})
+  let twinOpen=$state(false)
   let details=$state(false),failed=$state(false),selected=$state(0)
   onMount(()=>{
     try{city=world(canvas,v=>s=v,h=>hud=h)}catch(e){failed=true;console.error(e)}
@@ -27,7 +30,10 @@
 {#if details}<div>{s.mb} MB geometry<br/>{s.alt} m altitude<br/>{s.pending} requests<br/>{s.failed} unavailable</div>{/if}
 {#if s.failed}<button onclick={()=>city?.retry()}>Retry missing tiles</button>{/if}
 </aside>
-{#if city}<CityControls {city}/>{/if}
+{#if city}
+  <CityControls {city} observing={twinOpen}/>
+  <Twin {city} bind:open={twinOpen} driving={!!hud}/>
+{/if}
 {#if failed}<strong>WebGL 2 is required to explore the city.</strong>
 {:else if !s.active}<strong>{s.failed?'Map unavailable':'Loading city…'}</strong>
 {:else if !hud}<span aria-hidden="true"></span>{/if}

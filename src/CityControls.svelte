@@ -2,7 +2,7 @@
   import {onDestroy} from 'svelte'
   import {presets,fetchWeather,type Weather,type Preset} from './climate'
   import type {world} from './world'
-  let {city}:{city:ReturnType<typeof world>}=$props()
+  let {city,observing}:{city:ReturnType<typeof world>,observing:boolean}=$props()
   let open=$state(false),moving=$state(true),mode=$state<Preset>('Daylight')
   let clock=$state(''),status=$state(''),weather=$state<Weather>()
   let refresh:number,minute:number,request:AbortController|undefined
@@ -51,8 +51,9 @@
   </button>
   {#if open}
     <div class="panel">
+      {#if observing}<small>Simulation paused in city data view</small>{:else}
       <label><input type="checkbox" checked={moving} onchange={e=>{moving=e.currentTarget.checked;city.movement(moving)}}/>City activity</label>
-      <small>Simulated traffic, people and transit</small>
+      <small>Simulated traffic, people and transit</small>{/if}
       <div class="choices">
         {#each presets as p}
           <button aria-pressed={mode===p} onclick={()=>choose(p)}>{p}</button>
