@@ -3,7 +3,7 @@
   import {presets,fetchWeather,type Weather,type Preset} from './climate'
   import type {world} from './world'
   let {city,observing}:{city:ReturnType<typeof world>,observing:boolean}=$props()
-  let open=$state(false),moving=$state(true),mode=$state<Preset>('Daylight')
+  let open=$state(false),photos=$state(true),moving=$state(true),mode=$state<Preset>('Daylight')
   let clock=$state(''),status=$state(''),weather=$state<Weather>()
   let refresh:number,minute:number,request:AbortController|undefined
   const local=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',hour:'2-digit',minute:'2-digit'})
@@ -54,6 +54,8 @@
       {#if observing}<small>Simulation paused in city data view</small>{:else}
       <label><input type="checkbox" checked={moving} onchange={e=>{moving=e.currentTarget.checked;city.movement(moving)}}/>City activity</label>
       <small>Simulated traffic, people and transit</small>{/if}
+      <label class="photo"><input type="checkbox" checked={photos} onchange={e=>{photos=e.currentTarget.checked;city.imagery(photos)}}/>Aerial imagery</label>
+      <small>Central Göteborg · April 2021</small>
       <div class="choices">
         {#each presets as p}
           <button aria-pressed={mode===p} onclick={()=>choose(p)}>{p}</button>
@@ -72,7 +74,8 @@ button,.panel{background:#11232bf5;color:white;border:0;border-radius:14px;box-s
 button{font:inherit;cursor:pointer;padding:12px 15px}
 .toggle,label{display:flex;align-items:center;gap:9px}
 svg{width:18px;height:18px;color:#ff9869}
-.panel{padding:16px;width:238px}
+.panel{padding:16px;width:238px;max-height:calc(100dvh - 180px);overflow:auto}
+.photo{margin-top:14px}
 input{accent-color:#ff8456;width:17px;height:17px;margin:0}
 small,a{display:block;color:#ccdae1;margin-top:8px;font-size:12px}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}

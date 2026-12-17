@@ -1,3 +1,4 @@
+import {covered} from './ground'
 import {elevation,groundAt} from './terrain'
 import {overlay} from './overlay'
 import {baseline,type Snapshot} from './feeds'
@@ -58,7 +59,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   const night={value:0}
   const layers=overlay()
   scene.add(layers.root)
-  let moving=true,observing=false
+  let moving=true,observing=false,photos=true
   let snapshot:Snapshot|undefined
   const citySites=landmarks(),deck=road()
   scene.add(citySites,deck)
@@ -86,7 +87,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     pending.set(key,controller)
     try{
       let url=snapshot&&snapshot.id!==baseline?'/api/twin/'+snapshot.id+'/'+key+'.pbf':'/tiles/'+key+'.pbf'
-      if(Math.abs(i-8736)>1||Math.abs(j-4959)>1){
+      const bundled=covered(i,j)&&(!snapshot||snapshot.id===baseline)
+      if(!bundled&&(Math.abs(i-8736)>1||Math.abs(j-4959)>1)){
         remote??=fetch('https://tiles.openfreemap.org/planet',{signal:AbortSignal.timeout(9000)})
           .then(r=>r.json()).then(data=>data.tiles[0])
         const template=await remote
@@ -116,7 +118,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     wanted=nearby(t.x,t.z,range>950?2:1)
     const keys=new Set(wanted.map(p=>p.key))
     for(const [key,c] of pending)if(!keys.has(key))c.abort()
-    for(const [key,tile] of cache)if(!keys.has(key)&&tile.root.visible){tile.root.visible=false;shadow()}
+    for(const [key,tile] of cache)if(!keys.has(key)&&tile.root.visible){tile.root.visible=false;void tile.imagery(0);shadow()}
     for(const p of wanted){
       const tile=cache.get(p.key)
       if(!tile){
@@ -125,6 +127,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       }
       cache.delete(p.key)
       cache.set(p.key,tile)
+      const detailed=range<1350&&p.d<size&&wanted.indexOf(p)<3
+      void tile.imagery(photos?(detailed?2048:768):0)
       const detail=tile.root.children[1]
       const near=range<1550&&p.d<size*1.35
       if(!tile.root.visible||detail.visible!==near)shadow()
@@ -210,6 +214,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   })
   return {
     conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);shadow()},
+    imagery(on:boolean){photos=on;stream()},
     movement(on:boolean){moving=on;life.root.visible=on&&!observing},
     layers,
     observe(on:boolean){observing=on;life.root.visible=moving&&!on},

@@ -3,8 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -12,6 +12,24 @@ test('Camera selects a bounded window with nearest tile first',()=>{
  assert.equal(nearby(0,0,2).length,25)
  assert.equal(nearby(size,0,1).filter(t=>a.some(u=>u.key===t.key)).length,6)
  assert.equal(project(places[4][1],places[4][2]).x< -3000,true)
+})
+test('The two aerial resolutions and base vectors cover every destination',()=>{
+ for(const [name,lat,lon] of places){
+  const {x,z}=project(lat,lon)
+  const [{i,j}]=nearby(x,z,0)
+  assert.ok(covered(i,j),name)
+ }
+ for(let i=8734;i<=8737;i++)for(let j=4958;j<=4960;j++){
+  const key=i+'-'+j
+  for(const pixels of [768,2048]){
+   const data=readFileSync('public/aerial/'+key+'-'+pixels+'.webp')
+   assert.equal(data.toString('ascii',8,16),'WEBPVP8 ')
+   assert.equal(data.readUInt32LE(4)+8,data.length)
+   for(const at of [26,28])assert.equal(data.readUInt16LE(at)&16383,pixels)
+  }
+  if(i===8734)buildTile(readFileSync('public/tiles/'+key+'.pbf'),i,j).dispose()
+ }
+ assert.equal(covered(8733,4959),false)
 })
 test('All nine starter tiles build both mesh layers with finite coordinates',()=>{
  for(const t of nearby(0,0,1)){
@@ -40,6 +58,8 @@ test('Route deck is continuous across the raised span and meets ground at both e
    assert.ok(a.up.y>.99)
  }
  const mesh=road().children[0]
+ assert.equal(mesh.geometry.attributes.lane.count,mesh.geometry.attributes.position.count)
+ assert.ok(mesh.geometry.attributes.lane.array.every(Number.isFinite))
  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
 })
 test('Assisted drive reaches Backaplan at different frame rates and can reverse and reset',()=>{

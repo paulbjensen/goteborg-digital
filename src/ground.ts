@@ -1,0 +1,129 @@
+import * as T from 'three'
+
+import {ox,oy,size} from './tiles'
+
+const west=8734,east=8738,north=4958,south=4961
+export function covered(i:number,j:number){
+  return i>=west&&i<east&&j>=north&&j<south
+}
+
+// Keep the vector layer available while a photo loads, or if it fails.
+// An evicted tile must never acquire a late response.
+export function aerial(i:number,j:number){
+  const photo={value:null as T.Texture|null},blend={value:0}
+  let requested=0,controller:AbortController|undefined
+  function release(){
+    photo.value?.dispose()
+    photo.value=null
+    blend.value=0
+  }
+  async function select(resolution:number){
+    if(resolution===requested||!covered(i,j))return
+    requested=resolution
+    controller?.abort()
+    if(!resolution){release();return}
+    const current=controller=new AbortController()
+    try{
+      const response=await fetch('/aerial/'+i+'-'+j+'-'+resolution+'.webp',{signal:current.signal})
+      if(!response.ok)throw Error('Missing orthophoto')
+      const url=URL.createObjectURL(await response.blob())
+      try{
+        const image=await new T.TextureLoader().loadAsync(url)
+        if(current.signal.aborted){image.dispose();return}
+        image.colorSpace=T.SRGBColorSpace
+        image.anisotropy=4
+        release()
+        photo.value=image
+        blend.value=1
+      }finally{URL.revokeObjectURL(url)}
+    }catch(e){
+      if(!current.signal.aborted)console.warn('Using vector ground',i,j,e)
+    }
+  }
+  return {photo,blend,select,get memory(){return (photo.value?.width??0)**2*4*4/3},
+    dispose(){controller?.abort();release()}}
+}
+
+// World metres keep the grain fixed as the camera moves. Filter each
+// frequency independently so distant surfaces don't shimmer.
+const noise=`
+  varying vec2 groundXZ;
+  float grainHash(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+    q+=dot(q,q.yzx+33.33);
+    return fract((q.x+q.y)*q.z);
+  }
+  float grain(vec2 p,float pixel){
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    float v=mix(mix(grainHash(i),grainHash(i+vec2(1,0)),f.x),
+                mix(grainHash(i+vec2(0,1)),grainHash(i+1.),f.x),f.y);
+    return (v-.5)*(1.-smoothstep(.35,1.3,pixel));
+  }
+  float slabs(vec2 p,float px){
+    vec2 edge=abs(fract(p+.5)-.5);
+    return (1.-smoothstep(.006,.01+px,min(edge.x,edge.y)))*(1.-smoothstep(.03,.25,px));
+  }
+`
+export function terrainFinish(mat:T.MeshLambertMaterial,layer:ReturnType<typeof aerial>){
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.bounds={value:new T.Vector4((west-ox)*size,(north-oy)*size,(east-ox)*size,(south-oy)*size)}
+    shader.uniforms.ortho=layer.photo
+    shader.uniforms.hasPhoto=layer.blend
+    shader.vertexShader='varying vec2 groundXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n groundXZ=position.xz;')
+    shader.fragmentShader=noise+'uniform vec4 bounds; uniform sampler2D ortho; uniform float hasPhoto;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 base=diffuseColor.rgb;
+      vec2 p=groundXZ;
+      float px=length(fwidth(p));
+      float fine=grain(p*24.,px*24.),medium=grain(p*1.8,px*1.8);
+      float patches=grain(p*.083,px*.083);
+      float joints=slabs(p,px);
+      vec3 aerialRGB=texture2D(ortho,vMapUv).rgb;
+      float distanceToEye=length(cameraPosition.xz-p)+abs(cameraPosition.y);
+      // Suppress baked vehicles and old construction detail at street level.
+      vec2 edge=min(p-bounds.xy,bounds.zw-p);
+      float amount=hasPhoto*smoothstep(0.,75.,min(edge.x,edge.y))*smoothstep(20.,155.,distanceToEye);
+      if(base.b>base.r*2.5){
+        float waves=sin(p.x*.62-p.y*1.6+sin(p.x*.24)*2.)+sin(p.x*1.3-p.y*3.4);
+        base*=1.+.07*waves*(1.-smoothstep(.15,.9,px));
+        amount=0.;
+      }else if(base.g>base.r*1.25){
+        base*=1.+.34*patches+.31*medium+.51*fine;
+        amount*=.72;
+      }else if(base.r<.32){
+        base*=1.+.14*patches+.14*medium+.48*fine;
+        amount*=.48;
+      }else{
+        base*=1.+.17*patches+.085*medium+.31*fine-.32*joints;
+        amount*=.91;
+      }
+      // Lift photographic shadows slightly before applying dynamic light.
+      diffuseColor.rgb=mix(base,aerialRGB*1.12+.024,amount);
+    `)
+  }
+}
+
+export function roadFinish(mat:T.MeshLambertMaterial){
+  mat.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute vec2 lane; varying vec2 roadUV; varying vec2 groundXZ;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n groundXZ=position.xz; roadUV=lane;')
+    shader.fragmentShader=noise+'varying vec2 roadUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 p=groundXZ;
+      float px=length(fwidth(p));
+      float fine=grain(p*37.,px*37.),stone=grain(p*10.,px*10.);
+      float weather=grain(p*.58,px*.58);
+      float x=abs(roadUV.x);
+      float wear=abs(abs(x-2.)-.79+.09*sin(roadUV.y*.17));
+      float tracks=1.-smoothstep(.09,.4,wear);
+      float joint=slabs(vec2(roadUV.y*.8,roadUV.x*1.8),px);
+      if(x<4.55){
+        if(diffuseColor.r<.3){
+          diffuseColor.rgb*=1.28+.68*fine+.31*stone+.16*weather-.19*tracks+.14*smoothstep(3.9,4.55,x);
+        }else diffuseColor.rgb*=.89+.4*fine+.19*stone;
+      }else if(x<5.)diffuseColor.rgb*=1.-joint*.46+.23*stone+.1*weather;
+    `)
+  }
+}

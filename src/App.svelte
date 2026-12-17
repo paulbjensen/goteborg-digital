@@ -67,7 +67,7 @@
 </nav>
 {/if}
 <footer><div>{hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
-<a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html">Göteborgs Stad</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
+<a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html">Göteborgs Stad</a> · <a href="https://opengeodata.goteborg.se/files/ortofoto/2021/ortofoto_2021.html">Ortofoto 2021</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <style>
 :global(body){font:14px Arial,sans-serif;background:#dae5eb;color:white;overflow:hidden}
 canvas{width:100vw;height:100dvh;display:block}

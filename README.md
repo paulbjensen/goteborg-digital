@@ -13,7 +13,7 @@ Drag to orbit, right-drag to pan and scroll to zoom. Select a district to fly th
 - `src/tiles.ts` reads vector tile features and projects them to local metres. The origin is 57.711015 N, 11.971882 E. X points east and Z south.
 - `src/geometry.ts` triangulates footprints with courtyards, extrudes buildings and batches meshes. Near tiles add smaller buildings and trees.
 - `src/world.ts` chooses a 3×3 or 5×5 window around the orbit target at zoom 14. It prioritises nearby tiles, cancels obsolete requests and retains up to 32 decoded tiles. It uses two visibility bands on the same vector data. A future 3D Tiles layer could supply progressively refined landmark models.
-- The first nine vector tiles in `public/tiles` come from [OpenFreeMap](https://openfreemap.org/) snapshot 20261214_190122_pt at z14, x8735–8737 and y4958–4960. Additional tiles require network access. The live data may differ at the snapshot boundary. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0, using the [OpenMapTiles](https://openmaptiles.org/) schema. Keep the attribution visible.
+- The twelve bundled baseline vector tiles in `public/tiles` come from [OpenFreeMap](https://openfreemap.org/) snapshot 20261214_190122_pt at z14, x8734–8737 and y4958–4960. Additional tiles require network access. The live data may differ at the snapshot boundary. Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL 1.0, using the [OpenMapTiles](https://openmaptiles.org/) schema. Keep the attribution visible.
 
 ## Phase 2 · Test drive
 
@@ -73,3 +73,11 @@ The converter samples a neighbourhood median every ~10.2 m and stores signed lit
 Select Golden hour in the Daylight menu and click the sunrise icon below N for a low view looking towards the sun. Dawn looks east, Golden hour west. N restores the overhead view. Live Göteborg uses the current solar direction and observed cloud cover when available.
 
 The sky extends the Three.js Sky scattering shader with two animated procedural cloud layers, twilight colours and a weather-dependent horizon. ACES filmic tone mapping and a filtered HDR sky capture light the city and vehicle consistently. The reflection capture updates on lighting changes, so clouds move in the sky without requiring a new cubemap every frame. The probe contains sky and a ground approximation, excluding individual buildings. Fog visibility scales with weather and zoom.
+
+## Phase 7 — Aerial imagery and ground materials
+
+Open the lighting menu (Daylight by default) and toggle **Aerial imagery** to compare the terrain with the vector map. The default photo layer covers about 20.5 km² including all eight destinations. [Göteborgs Stad Ortofoto 2021](https://opengeodata.goteborg.se/files/ortofoto/2021/ortofoto_2021.html) is an April 2021 CC0 survey at 25 cm per pixel. Shadows and construction sites can predate the selected vector release. Changing archive dates does not change the photography.
+
+The viewer streams 768 px WebP tiles and upgrades up to three nearby tiles to 2048 px (about 64 cm per pixel). Photography fades near the camera and around the outer boundary. Water retains its own shading. Roads and green areas blend with the map. The driving route adds asphalt aggregate, wheel tracks, weathered paint and kerb joints. Ground detail is calculated in metres and filtered at distance.
+
+To rebuild the imagery, extract the 1 km RGB GeoTIFFs from survey archives 639_14 and 640_14 into a directory. Install Pillow, pyproj, tifffile and imagecodecs, then run `python3 scripts/imagery.py /path/to/extracted` from the project root. Only the derived WebPs are needed at runtime.

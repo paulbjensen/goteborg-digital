@@ -1,3 +1,4 @@
+import {aerial,terrainFinish} from './ground'
 import * as T from 'three'
 import {ox,oy,size,type CityMap} from './tiles'
 
@@ -109,19 +110,11 @@ export function relief(map:CityMap,west:number,north:number){
 
   const texture=typeof document==='undefined'?null:surface(map,west,north)
   const material=new T.MeshLambertMaterial({map:texture})
-  if(texture)material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      if(diffuseColor.b>diffuseColor.r*2.5){
-        vec2 p=vMapUv*${size.toFixed(5)};
-        float waves=sin(p.x*.62-p.y*1.6+sin(p.x*.24)*2.)+sin(p.x*1.3-p.y*3.4);
-        diffuseColor.rgb*=1.+.07*waves*(1.-smoothstep(.15,.9,length(fwidth(p))));
-      }
-    `)
-  }
+  const layer=aerial(Math.round(west/size+ox),Math.round(north/size+oy))
+  if(texture)terrainFinish(material,layer)
   const mesh=new T.Mesh(geo,material)
   mesh.receiveShadow=mesh.castShadow=true
   mesh.name='RH 2000 terrain'
   const memory=pos.count*32+geo.index!.count*2+(texture?1024*1024*4*4/3:0)
-  return {mesh,memory,dispose(){geo.dispose();material.dispose();texture?.dispose()}}
+  return {mesh,memory,layer,dispose(){layer.dispose();geo.dispose();material.dispose();texture?.dispose()}}
 }

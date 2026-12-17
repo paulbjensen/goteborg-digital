@@ -75,7 +75,7 @@ export function buildTile(bytes:Uint8Array,x:number,y:number,night={value:0}){
   const trees=plantings(data,west,north,size)
   root.children[1].add(trees)
   memory+=trees.instanceMatrix.array.byteLength*2
-  return {root,memory,dispose(){
+  return {root,get memory(){return memory+land.layer.memory},imagery:land.layer.select,dispose(){
     root.removeFromParent()
     for(const obj of root.children)(obj as T.Mesh).geometry.dispose()
     land.dispose()

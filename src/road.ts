@@ -1,13 +1,15 @@
+import {roadFinish} from './ground'
 import * as T from 'three'
 import {frame,length,span} from './route'
 
 export function road(){
   const group=new T.Group()
-  const vertices:number[]=[],colors:number[]=[]
+  const lanes:number[]=[],vertices:number[]=[],colors:number[]=[]
   const color=new T.Color()
-  function quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,tone:number){
+  function quad(a:T.Vector3,b:T.Vector3,c:T.Vector3,d:T.Vector3,tone:number,lateral=99,right=99,at=0){
     color.set(tone)
     for(const v of [a,b,c,a,c,d]){
+      lanes.push(v===a||v===b?lateral:right,v===a||v===d?at:at+1)
       vertices.push(v.x,v.y,v.z)
       colors.push(color.r,color.g,color.b)
     }
@@ -25,7 +27,7 @@ export function road(){
   for(let d=-12;d<length+12;d++){
     const a=frame(d),b=frame(d+1)
     function strip(x:number,r:number,h:number,tone:number){
-      quad(a.at(x,h),b.at(x,h),b.at(r,h),a.at(r,h),tone)
+      quad(a.at(x,h),b.at(x,h),b.at(r,h),a.at(r,h),tone,x,r,d)
     }
     const bridge=Math.abs(d-span)<300
     strip(-4.65,4.65,0,0x535960)
@@ -61,9 +63,11 @@ export function road(){
   }
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  geo.setAttribute('lane',new T.Float32BufferAttribute(lanes,2))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
+  roadFinish(mesh.material)
   mesh.receiveShadow=true
   group.add(mesh)
   return group
