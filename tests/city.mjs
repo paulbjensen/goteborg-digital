@@ -2,10 +2,10 @@ import {gunzipSync} from 'node:zlib'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {PerspectiveCamera,Scene,Vector3,Vector2} from 'three'
+import {PerspectiveCamera,Scene,Vector3,Vector2,ShapeUtils} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -250,4 +250,27 @@ test('Woodland is repeatable and avoids water, buildings, holes and roads',()=>{
  assert.equal(released,false)
  forest.dispose()
  assert.equal(released,true)
+})
+
+test('Hip facets cover a rotated footprint and meet at the mapped height',()=>{
+ const ring=[[0,0],[12,0],[24,0],[24,10],[0,10]].map(([x,y])=>
+  new Vector2(x,y).rotateAround(new Vector2(),.58).addScalar(1700))
+ const roof=hipRoof(ring,12)
+ const area=roof.facets.reduce((sum,facet)=>sum+ShapeUtils.area(facet.map(f=>f.p)),0)
+ assert.ok(Math.abs(area-240)<1e-6)
+ const heights=roof.facets.flat().map(f=>12-roof.drop+f.rise*roof.pitch)
+ assert.equal(Math.max(...heights),12)
+ assert.ok(Math.min(...heights)>8)
+ ring[1].y+=3
+ assert.equal(hipRoof(ring,12),undefined)
+})
+test('Equipment fits inside a roof triangle and overlapping sections share one frontage',()=>{
+ const points=[[0,0],[30,0],[0,40]].map(([x,y])=>new Vector2(x,y))
+ const site=equipmentSite(points,[[0,1,2]])
+ assert.equal(site.radius,10)
+ assert.deepEqual(site.centre.toArray(),[10,10])
+ const owns=frontageOwners([5,22].map(height=>({kind:'building',rings:[points],base:0,height})))
+ assert.equal(owns(points[0],points[1],5),false)
+ assert.equal(owns(points[0],points[1],22),true)
+ assert.equal(owns(points[1],points[0],5),true)
 })

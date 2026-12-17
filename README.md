@@ -95,3 +95,9 @@ Window shading adds mullions, recesses, blind variation and warm and cool room l
 Choose Ramberget, open the lighting panel and set **Foliage** to Autumn. Choose Golden hour, close the panel and select Skyline view. Winter drops the broadleaf crowns and keeps conifers. Weather is independent, so choose Snow to frost the foliage. These controls affect the trees only. The ground photography stays in April 2021.
 
 The viewer generates a shared texture atlas of three deciduous forms, a conifer, overhead crowns and bare branches. Instanced trees use a small wind displacement, alpha-tested shadows and the harbour reflection pass. Near tiles use a seeded distribution based on mapped cover classes, with denser woodland and more open grass. Placement excludes sampled roads, polygon holes, water and buildings. The station avenue is placed separately along the drive. Tree locations and species are illustrative. Intersecting foliage layers can be visible at close range.
+
+## Phase 10 · Rooflines and street frontages
+
+Zoom in around Centralstationen, then try the test drive in daylight and at night. The building shader combines sun and sky highlights with recessed display windows, door frames and interior lighting. Long ground-level façades on eligible multi-storey blocks receive shopfronts and projecting canopies.
+
+Compact convex masonry footprints can have hipped roofs generated from the nearest eave, with the ridge at the mapped height. Large or irregular buildings and courtyard blocks retain flat, triangulated roofs. At close range the renderer adds roof edging and fits skylights or ventilation units within the largest available triangle incircle. The taller of two sections sharing an identical, same-direction ground-level wall takes precedence. These features are procedural interpretations of the vector footprints. Individual roof styles, shop locations and equipment are illustrative.
