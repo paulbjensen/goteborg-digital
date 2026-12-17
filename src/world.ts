@@ -1,3 +1,4 @@
+import {cityTour,type TourState} from './tour'
 import {photography} from './photography'
 import {roadMirror,surfaceState,type Finish} from './weatherSurface'
 import {grove,seasons,type Season} from './foliage'
@@ -35,7 +36,7 @@ export function nearby(x:number,z:number,r:number){
   return tiles.sort((a,b)=>a.d-b.d)
 }
 
-export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h:HUD|null)=>void){
+export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h:HUD|null)=>void,showTour:(s:TourState|null)=>void=()=>{}){
   const gl=new T.WebGLRenderer({canvas,antialias:true})
   gl.setPixelRatio(Math.min(devicePixelRatio,1.6))
   gl.toneMapping=T.ACESFilmicToneMapping
@@ -186,7 +187,29 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     display(null)
     shadow()
   }
+  let tour:ReturnType<typeof cityTour>|undefined
+  function stopTour(){
+    if(!tour)return
+    tour.stop()
+    tour=undefined
+    controls.enabled=true
+    stream()
+    shadow()
+  }
   function keyboard(e:KeyboardEvent){
+    if(tour){
+      if(e.type!=='keydown'||e.repeat)return
+      if(e.code==='Escape')stopTour()
+      else if(!(e.target instanceof HTMLSelectElement||e.target instanceof HTMLInputElement)){
+        if(e.code==='ArrowRight')tour.skip(1)
+        if(e.code==='ArrowLeft')tour.skip(-1)
+        if(e.code==='Space'&&!(e.target instanceof HTMLButtonElement)){
+          e.preventDefault()
+          tour.pause()
+        }
+      }
+      return
+    }
     if(!driving)return
     if(e.code==='Escape')end()
     else driver?.key(e)
@@ -210,7 +233,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
     const hud=driving&&driver?driver.advance(dt,camera,controls.target):undefined
     beam.set(hud?.distance??-100,hud?.offset??0,hud?.angle??0)
-    if(hud)display(hud)
+    if(tour)tour.advance(dt)
+    else if(hud)display(hud)
     else{
       controls.update()
       const t=controls.target
@@ -223,7 +247,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     if(!driving)layers.scale(camera.position.distanceTo(controls.target))
     forest.wind.value+=dt*(forest.snow.value?1.55:1)
     sky.update(dt,camera.position.distanceTo(controls.target),camera.position)
-    if(!last||time-last>100){stream();last=time}
+    if(!last||time-last>100||(tour&&controls.target.distanceTo(anchor)>80)){stream();last=time}
     camera.updateMatrixWorld()
     frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const waterVisible=wanted.some(p=>{
@@ -271,8 +295,18 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
       stream()
       shadow()
     },
+    startTour(){
+      if(driving||tour)return
+      flight=undefined
+      controls.enabled=false
+      tour=cityTour(camera,controls.target,showTour)
+      stream()
+    },
+    stopTour,
+    pauseTour(){tour?.pause()},
+    skipShot(step:number){tour?.skip(step);stream()},
     async drive(){
-      if(driving)return
+      if(driving||tour)return
       if(!driver){
         driver=await (await import('./drive')).makeDrive()
         if(!alive){driver.dispose();return}

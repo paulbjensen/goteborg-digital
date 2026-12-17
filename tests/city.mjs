@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Vector3,Vector2,ShapeUtils} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/photography'; export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {photoSize,photography,surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/tour'; export * from './src/photography'; export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {cityTour,shots,tourPose,photoSize,photography,surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -368,4 +368,43 @@ test('Photographic rendering draws geometry once and tracks the driving camera a
  assert.equal(u.clipRange.value.x,camera.near)
  assert.equal(u.focalPixels.value,300*camera.projectionMatrix.elements[5])
  lens.dispose()
+})
+
+test('City tour pauses, steps in both directions, loops and restores the map',()=>{
+ const camera=new PerspectiveCamera(42,1.6,2,13000),target=new Vector3(3,5,7)
+ camera.position.set(44,100,77)
+ camera.lookAt(target)
+ const start=camera.clone(),centre=target.clone()
+ let state
+ const tour=cityTour(camera,target,s=>state=s)
+ tour.pause()
+ const eye=camera.position.clone()
+ tour.advance(1)
+ assert.ok(eye.equals(camera.position))
+ tour.skip(-1)
+ assert.equal(state.index,shots.length-1)
+ assert.equal(state.paused,true)
+ tour.skip(1)
+ tour.pause()
+ for(const shot of shots)tour.advance(shot.seconds)
+ assert.equal(state.index,0)
+ tour.stop()
+ assert.equal(state,null)
+ assert.ok(camera.position.equals(start.position)&&target.equals(centre))
+ assert.ok(camera.quaternion.equals(start.quaternion))
+ assert.ok(camera.projectionMatrix.equals(start.projectionMatrix))
+})
+
+test('Tour arcs stay above terrain and keep the landmark centred',()=>{
+ const camera=new PerspectiveCamera(36,1.7,2,13000),target=new Vector3()
+ shots.forEach((shot,index)=>{
+   for(let i=0;i<=100;i++){
+     tourPose(index,i/100,camera,target)
+     camera.updateMatrixWorld()
+     const p=target.clone().project(camera)
+     assert.ok(Math.hypot(p.x,p.y)<1e-6&&p.z<1,shot.name)
+     const {x,y,z}=camera.position
+     assert.ok(y>groundAt(x,z)+15,shot.name)
+   }
+ })
 })

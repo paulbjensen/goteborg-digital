@@ -1,4 +1,6 @@
 <script lang="ts">
+  import {shots,type TourState} from './tour'
+  let tour=$state.raw<TourState|null>(null)
   import {loadTerrain} from './terrain'
   import Twin from './Twin.svelte'
   import CityControls from './CityControls.svelte'
@@ -23,7 +25,7 @@
     let alive=true
     loadTerrain().catch(e=>console.warn(e)).then(()=>{
       if(!alive)return
-      try{city=world(canvas,v=>s=v,h=>hud=h)}catch(e){failed=true;console.error(e)}
+      try{city=world(canvas,v=>s=v,h=>hud=h,t=>tour=t)}catch(e){failed=true;console.error(e)}
     })
     return ()=>{alive=false;city?.dispose()}
   })
@@ -37,12 +39,22 @@
 </aside>
 {#if city}
   <CityControls {city} observing={twinOpen}/>
-  <Twin {city} bind:open={twinOpen} driving={!!hud}/>
+  <Twin {city} bind:open={twinOpen} driving={!!hud||!!tour}/>
 {/if}
 {#if failed}<strong>WebGL 2 is required to explore the city.</strong>
 {:else if !s.active}<strong>{s.failed?'Map unavailable':'Loading city…'}</strong>
-{:else if !hud}<span aria-hidden="true"></span>{/if}
-{#if hud}
+{:else if !hud&&!tour}<span aria-hidden="true"></span>{/if}
+{#if tour}
+  {#key tour.index}<div class="fade" style:opacity={Math.max(0,1-(1-tour.progress)*shots[tour.index].seconds/.65)} aria-hidden="true"></div>{/key}
+  <div class="transport" role="group" aria-label="City tour">
+    <div class="caption" aria-live="polite"><small>{tour.index+1} / {shots.length}</small>{shots[tour.index].name}</div>
+    <button aria-label="Previous shot" title="Previous shot (←)" onclick={()=>city.skipShot(-1)}>‹</button>
+    <button class="play" onclick={()=>city.pauseTour()}>{tour.paused?'Resume':'Pause'}</button>
+    <button aria-label="Next shot" title="Next shot (→)" onclick={()=>city.skipShot(1)}>›</button>
+    <button class="stop" onclick={()=>city.stopTour()}>End tour</button>
+    <div class="elapsed" style:transform={'scaleX('+tour.progress+')'}></div>
+  </div>
+{:else if hud}
   <button class="exit" onclick={()=>city.end()}>End drive　Esc</button>
   <article>
     <div>{hud.place} · {hud.view}</div>
@@ -51,6 +63,9 @@
     {hud.contact?'Kerb · steer away':Math.ceil(length-hud.distance)+' m to Backaplan'}
   </article>
 {:else if city}
+  <button class="tour" disabled={loading||!s.active} onclick={()=>{twinOpen=false;city.startTour()}}>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="#ff9869" d="M3 1L15 8 3 15Z"/></svg>City tour
+  </button>
   <button class="start" disabled={failed||loading||!s.active} onclick={drive}>
     {loading?'Loading Polestar 2…':error?'Retry drive':'Test drive → Backaplan'}
   </button>
@@ -66,7 +81,7 @@
   {/each}
 </nav>
 {/if}
-<footer><div>{hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
+<footer><div>{tour?'← / → Change shot · Esc exit':hud?'WASD / arrows · Space brake · C camera · R reset · Esc exit':'Drag to orbit · Right-drag to pan · Scroll to zoom'}</div>
 <a href="https://opengeodata.goteborg.se/files/hojdmodell/2022/hojdmodell_2022.html">Göteborgs Stad</a> · <a href="https://opengeodata.goteborg.se/files/ortofoto/2021/ortofoto_2021.html">Ortofoto 2021</a> · <a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a></footer>
 <style>
 :global(body){font:14px Arial,sans-serif;background:#dae5eb;color:white;overflow:hidden}
@@ -102,4 +117,19 @@ article b{font-size:44px;font-weight:400}
 progress{display:block;width:100%;height:7px;accent-color:#ff8456;margin:4px 0 10px}
 @media(max-width:720px){.start,.exit{top:64px;left:8px}article{left:8px;bottom:35px}}
 @media(max-width:420px){header{font-size:14px}header svg{width:24px;height:24px}aside button{padding:12px 6px}footer{font-size:9px}}
+.tour,.transport{position:fixed;display:flex;align-items:center;background:#11232bf5;box-shadow:0 6px 24px #102e4330}
+.tour{bottom:122px;left:20px;gap:9px}
+.tour:hover{background:#244153}
+.transport{left:50%;bottom:52px;transform:translateX(-50%);border-radius:14px;padding:6px;overflow:hidden;white-space:nowrap}
+.transport button{font-size:23px;padding:8px 14px}
+.transport .play,.transport .stop{font-size:14px;padding:12px;width:86px}
+.transport .play{background:#ffffff18}
+.transport .stop{color:#ffac84}
+.caption{display:flex;gap:14px;align-items:center;padding:0 12px;min-width:175px}
+.caption small{color:#ffac84;font-variant-numeric:tabular-nums}
+.elapsed{position:absolute;bottom:0;left:0;width:100%;height:3px;background:#ff8456;transform-origin:left}
+.fade{position:fixed;inset:0;background:#09121a;animation:reveal .75s ease-out;pointer-events:none}
+@keyframes reveal{from{opacity:1}to{opacity:0}}
+@media(max-width:720px){.tour{left:8px;bottom:106px}.transport{flex-wrap:wrap;width:265px;justify-content:center;bottom:40px}.caption{width:100%;justify-content:center;padding:7px}}
+@media(prefers-reduced-motion:reduce){.fade{display:none}}
 </style>

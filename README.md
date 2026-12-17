@@ -119,3 +119,9 @@ The map uses surface shading. Low driving views on wet roads also capture a refl
 Open the lighting menu and toggle **Photographic rendering** to compare the city with and without screen-space contact shading, highlight bloom, a subtle colour grade and corner falloff. Try **Night rain** from the bonnet camera. The effect defaults on when float colour buffers are supported. Turn it off for native canvas resolution and lower GPU load.
 
 The HDR pass renders the city once at up to about 2.1 megapixels. Opposing depth samples estimate contact shading at the current camera scale. Hidden geometry cannot contribute, and silhouettes can show slight halos. Bloom runs at quarter width and height before ACES tone mapping. The map controls and driving HUD stay outside the effect.
+
+## Phase 14 · City tour
+
+Choose **City tour** for a looping 2 minute 15 second flight through Centralstationen, Lilla Bommen, Hisingsbron, Göta älv, Karlatornet and Lindholmen. Try Golden hour or Night rain in the lighting menu as the camera moves. The tour uses the live city renderer and the existing tile cache.
+
+**Pause** holds the camera while the city keeps moving. Use the previous and next buttons or the left and right arrow keys to step between shots, even when paused. **End tour** or **Esc** returns to the previous map view. The camera follows hand-authored arcs without collision detection.
