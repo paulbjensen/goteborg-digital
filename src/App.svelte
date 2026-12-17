@@ -63,6 +63,7 @@ aside{right:20px;top:20px;font:12px monospace}
 aside div{padding:0 15px 12px;line-height:1.75;color:#c5d5db}
 i{display:inline-block;width:8px;height:8px;border-radius:50%;background:#76dbac;margin-right:8px}
 .warn{background:#ff7240}
+nav button{white-space:nowrap}
 nav,strong{left:50%;transform:translateX(-50%);padding:6px;bottom:54px;display:flex;max-width:92vw;overflow:auto}
 strong{bottom:50%;padding:16px}
 button{color:inherit;border:0;background:transparent;cursor:pointer;font:inherit;padding:14px 16px;border-radius:10px}

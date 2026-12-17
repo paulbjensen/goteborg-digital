@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -18,6 +18,9 @@ test('All nine starter tiles build both mesh layers with finite coordinates',()=
   assert.equal(tile.root.children.length,2)
   for(const mesh of tile.root.children){
    const p=mesh.geometry.attributes.position
+   const uv=mesh.geometry.attributes.surface
+   assert.equal(uv.count,p.count)
+   assert.ok(uv.array.every(Number.isFinite))
    assert.ok(p.count>0)
    assert.ok(p.array.every(Number.isFinite))
   }
@@ -61,4 +64,26 @@ test('Steering stays within kerbs and braking holds the car',()=>{
  assert.ok(state.offset>3 && state.offset<=3.45)
  for(let i=0;i<120;i++)state=j.step(1/60,new Set(['Space']))
  assert.equal(state.speed,0)
+})
+
+test('Landmark batches are finite and shortcuts focus the corresponding towers',()=>{
+ const sites=landmarks()
+ for(const mesh of sites.children){
+   assert.ok(mesh.count>0)
+   assert.ok(mesh.instanceMatrix.array.every(Number.isFinite))
+   assert.ok(mesh.instanceColor.array.every(Number.isFinite))
+ }
+ for(const [name,lat,lon] of places.slice(5)){
+   const tower=sites.getObjectByName(name)
+   assert.ok(tower.position.distanceTo(project(lat,lon))<15)
+ }
+})
+test('Trees use the near band and release their buffers on eviction',()=>{
+ const tile=buildTile(readFileSync('public/tiles/8736-4959.pbf'),8736,4959)
+ const trees=tile.root.children[1].getObjectByName('Gothenburg green spaces')
+ assert.ok(trees.count>=9&&trees.count<=1250)
+ let released=false
+ trees.geometry.addEventListener('dispose',()=>released=true)
+ tile.dispose()
+ assert.ok(released)
 })

@@ -2,14 +2,14 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {frame,journey,length,span} from './route'
-import {road} from './road'
+
 
 export type HUD={speed:number,distance:number,place:string,view:string,contact:boolean}
 const views=['Chase','Bonnet','Aerial']
 const inputs=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD','Space','KeyC','KeyR','Escape'])
 export async function makeDrive(gl:T.WebGLRenderer){
   const {scene:car}=await new GLTFLoader().loadAsync('/Polestar-2.glb')
-  const root=road()
+  const root=new T.Group()
   const room=new RoomEnvironment()
   const pmrem=new T.PMREMGenerator(gl)
   const env=pmrem.fromScene(room)

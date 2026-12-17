@@ -1,3 +1,5 @@
+import {landmarks} from './landmarks'
+import {road} from './road'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {ox,oy,size,project} from './tiles'
@@ -9,7 +11,9 @@ export const places=[
   ['Hisingsbron',57.7154,11.9666],
   ['Backaplan',57.724,11.95],
   ['Lindholmen',57.7068,11.9389],
-  ['Eriksberg',57.7021,11.9115]
+  ['Eriksberg',57.7021,11.9115],
+  ['Lilla Bommen',57.713376,11.967513],
+  ['Karlatornet',57.70985,11.9393]
 ] as const
 export type Stats={fps:number,active:number,pending:number,failed:number,mb:number,alt:number}
 export function nearby(x:number,z:number,r:number){
@@ -40,6 +44,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   sun.shadow.bias=-.00062
   sun.shadow.normalBias=0
   scene.add(ground,sun,sun.target,new T.HemisphereLight(0xe4f0ff,0xded7cc,1.77))
+  const citySites=landmarks(),deck=road()
+  scene.add(citySites,deck)
   camera.position.set(425,625,550)
   const controls=new OrbitControls(camera,canvas)
   controls.screenSpacePanning=false
@@ -86,6 +92,11 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   const anchor=new T.Vector3(Infinity,0,0)
   function stream(){
     const t=controls.target,range=camera.position.distanceTo(t)
+    for(const site of citySites.children){
+      const visible=site.position.distanceTo(t)<(site.userData.near?1750:4500)&&(!site.userData.near||range<1600)
+      if(site.visible!==visible)shadow()
+      site.visible=visible
+    }
     wanted=nearby(t.x,t.z,range>950?2:1)
     const keys=new Set(wanted.map(p=>p.key))
     for(const [key,c] of pending)if(!keys.has(key))c.abort()
@@ -199,6 +210,12 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     dispose(){
       alive=false
       driver?.dispose()
+      for(const obj of [...citySites.children,...deck.children]){
+        const mesh=obj as T.Mesh<T.BufferGeometry,T.Material>
+        if(mesh instanceof T.InstancedMesh)mesh.dispose()
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
       window.removeEventListener('keydown',keyboard)
       window.removeEventListener('keyup',keyboard)
       window.removeEventListener('blur',clear)

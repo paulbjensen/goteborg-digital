@@ -22,3 +22,13 @@ Select **Test drive → Backaplan** to load the showroom’s Polestar 2 on deman
 The spline in `src/route.ts` follows samples from the bundled OSM transport layer. The same distance and local frame drive the road mesh, car, wheels and cameras. Steering assistance follows bends and reduces the 60 km/h maximum on tight curves. Kerbs constrain lateral travel. This is a guided drive without branching, traffic or general building collisions.
 
 The raised bridge, ramps, lane layout and widths are illustrative. The surrounding map uses flat ground, schematic transport lines and flat roofs. Missing heights default to 12 m. Tunnels are omitted. Use for visual exploration only.
+
+## Phase 3 · A recognisable Gothenburg
+
+Choose Lilla Bommen or Karlatornet in the navigation bar to visit the new landmarks. Hisingsbron now appears in both map and drive views. The bridge carries a stationary tram with overhead lines. The marina and station streetscape are visible at closer ranges.
+
+- `src/landmarks.ts` batches architectural and street details into instances by site. The three landmark towers replace selected shells in the bundled map. Recheck the footprint and height filters in `src/geometry.ts` when refreshing the tiles.
+- `src/surfaces.ts` builds windows, floor bands, roof seams and river ripples in the tile material. Patterns fade with screen size. District palettes use location and building dimensions.
+- `src/trees.ts` samples green polygons deterministically, skips holes, reserves road space and caps each tile at 1,250 trees. Trees follow the near detail band. The small landmark batches are resident and distance culled.
+
+These are stylised reconstructions. Façades, tree positions, transit stops, vessels and architectural details are illustrative. No live transit data is used.
