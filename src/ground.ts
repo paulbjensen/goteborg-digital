@@ -1,3 +1,4 @@
+import {roadWeather,type RoadMirror} from './weatherSurface'
 import {waterShader,type RiverUniforms} from './river'
 import * as T from 'three'
 
@@ -74,7 +75,7 @@ export function terrainFinish(mat:T.MeshLambertMaterial,layer:ReturnType<typeof 
     shader.uniforms.hasPhoto=layer.blend
     shader.vertexShader='varying vec2 groundXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n groundXZ=position.xz;')
-    shader.fragmentShader=noise+waterShader+'uniform vec4 bounds; uniform sampler2D ortho; uniform float hasPhoto;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+    shader.fragmentShader=noise+waterShader+'uniform vec2 citySurface; uniform vec4 bounds; uniform sampler2D ortho; uniform float hasPhoto;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
       vec3 base=diffuseColor.rgb;
       vec2 p=groundXZ;
@@ -87,6 +88,7 @@ export function terrainFinish(mat:T.MeshLambertMaterial,layer:ReturnType<typeof 
       // Suppress baked vehicles and old construction detail at street level.
       vec2 edge=min(p-bounds.xy,bounds.zw-p);
       float amount=hasPhoto*smoothstep(0.,75.,min(edge.x,edge.y))*smoothstep(20.,155.,distanceToEye);
+      bool paved=base.r<.32&&base.g<base.r*1.25;
       bool onWater=base.b>base.r*2.5;
       if(onWater){
         amount=0.;
@@ -102,6 +104,12 @@ export function terrainFinish(mat:T.MeshLambertMaterial,layer:ReturnType<typeof 
       }
       // Lift photographic shadows slightly before applying dynamic light.
       diffuseColor.rgb=mix(base,aerialRGB*1.12+.024,amount);
+      if(!onWater){
+        float cover=paved?.31:.86;
+        vec3 frost=vec3(.76,.83,.9)*(1.+.14*patches+.09*medium+.06*fine);
+        diffuseColor.rgb*=1.-citySurface.x*(paved?.46:.24);
+        diffuseColor.rgb=mix(diffuseColor.rgb,frost,citySurface.y*clamp(cover+.21*patches+.08*medium,0.,.98));
+      }
     `).replace('#include <opaque_fragment>',`
       if(onWater)outgoingLight=waterLight(p,px,outgoingLight);
       #include <opaque_fragment>
@@ -109,13 +117,17 @@ export function terrainFinish(mat:T.MeshLambertMaterial,layer:ReturnType<typeof 
   }
 }
 
-export function roadFinish(mat:T.MeshLambertMaterial,night:{value:number},beam:T.Vector3){
+export function roadFinish(mat:T.MeshLambertMaterial,night:{value:number},beam:T.Vector3,weather?:RiverUniforms,mirror?:RoadMirror){
   mat.onBeforeCompile=shader=>{
-    shader.vertexShader='attribute vec2 lane; varying vec2 roadUV; varying vec2 groundXZ;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\n groundXZ=position.xz; roadUV=lane;')
+    Object.assign(shader.uniforms,mirror,{
+      citySurface:weather?.citySurface??{value:new T.Vector2()},
+      riverTime:weather?.riverTime??{value:0},riverLight:weather?.riverLight??{value:new T.Vector4()}
+    })
+    shader.vertexShader='varying float roadHeight; attribute vec2 lane; varying vec2 roadUV; varying vec2 groundXZ;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n groundXZ=position.xz; roadHeight=position.y; roadUV=lane;')
     shader.uniforms.deckNight=night
     shader.uniforms.driverBeam={value:beam}
-    shader.fragmentShader=noise+'uniform vec3 driverBeam; uniform float deckNight; varying vec2 roadUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=noise+roadWeather+'uniform vec3 driverBeam; uniform float deckNight; varying vec2 roadUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 p=groundXZ;
       float px=length(fwidth(p));
@@ -130,6 +142,18 @@ export function roadFinish(mat:T.MeshLambertMaterial,night:{value:number},beam:T
           diffuseColor.rgb*=1.28+.68*fine+.31*stone+.16*weather-.19*tracks+.14*smoothstep(3.9,4.55,x);
         }else diffuseColor.rgb*=.89+.4*fine+.19*stone;
       }else if(x<5.)diffuseColor.rgb*=1.-joint*.46+.23*stone+.1*weather;
+      if(x<5.){
+        float verge=smoothstep(3.55,4.62,x);
+        float slush=clamp(.37+.57*verge+.28*weather+.09*stone+.1*fine,0.,.97);
+        slush*=1.-.91*tracks;
+        diffuseColor.rgb*=1.-citySurface.x*(.47+.09*weather);
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.83,.92)*(1.+stone*.12),citySurface.y*slush);
+      }
+    `).replace('#include <opaque_fragment>',`
+      if(x<4.55&&citySurface.x>.0){
+        outgoingLight=wetRoad(outgoingLight,p,px,tracks,fine,stone,x);
+      }
+      #include <opaque_fragment>
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>
       if(x>99.5){

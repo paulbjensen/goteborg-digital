@@ -4,7 +4,7 @@ import {frame,span} from './route'
 
 // Dimensions are visual estimates fitted to the local OSM footprints.
 // Batch repeated panels, floor slabs and street fittings by site.
-export function landmarks(){
+export function landmarks(coverage=new T.Vector2()){
   const root=new T.Group()
   const red=0xc33428,cream=0xeee9da,steel=0x40525e,glass=0x497184
   function site(name:string,x:number,z:number,yaw:number,near:boolean,level=groundAt(x,z)){
@@ -16,6 +16,15 @@ export function landmarks(){
     }
     function finish(){
       const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),matrices.length)
+      mesh.material.onBeforeCompile=shader=>{
+        shader.uniforms.citySurface={value:coverage}
+        shader.fragmentShader='uniform vec2 citySurface;\n'+shader.fragmentShader.replace('#include <normal_fragment_begin>',`
+          #include <normal_fragment_begin>
+          float top=smoothstep(.62,.95,inverseTransformDirection(normal,viewMatrix).y);
+          diffuseColor.rgb*=1.-.36*top*citySurface.x;
+          diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.83,.91),.81*top*citySurface.y);
+        `)
+      }
       mesh.name=name
       mesh.position.set(x,level,z)
       mesh.rotation.y=yaw

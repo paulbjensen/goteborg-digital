@@ -1,3 +1,4 @@
+import {roadMirror,surfaceState,type Finish} from './weatherSurface'
 import {grove,seasons,type Season} from './foliage'
 import {harbour} from './river'
 import {covered} from './ground'
@@ -64,9 +65,17 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
   let moving=true,observing=false,photos=true
   let snapshot:Snapshot|undefined
   const beam=new T.Vector3(-100,0,0)
-  const citySites=landmarks(),deck=road(night,beam)
-  scene.add(citySites,deck)
   const forest=grove(),river=harbour(),frustum=new T.Frustum(),vp=new T.Matrix4()
+  const mirror=roadMirror()
+  const coverage=river.uniforms.citySurface.value
+  const citySites=landmarks(coverage),deck=road(night,beam,river.uniforms,mirror.uniforms)
+  scene.add(citySites,deck)
+  let finish:Finish='Automatic',weatherState=conditions('Daylight')
+  function settle(){
+    const next=surfaceState(finish,weatherState.wet,weatherState.snowy)
+    coverage.set(Number(next==='Wet'),Number(next==='Snow'))
+    forest.snow.value=coverage.y
+  }
   const idleWakes=river.uniforms.riverWakes.value
   // Only reflect the skyline, bridge, transit, lights and sky. Terrain
   // would obscure the reflected camera and sample its own render target.
@@ -220,6 +229,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     })
     river.uniforms.riverWakes.value=life.root.visible?life.wakes:idleWakes
     river.update(dt,gl,scene,camera,waterVisible)
+    mirror.update(dt,gl,scene,camera,deck,coverage.x?hud?.distance:undefined)
     gl.render(scene,camera)
     frames++
     if(time-start>450){
@@ -231,7 +241,8 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     }
   })
   return {
-    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);forest.snow.value=Number(conditions(mode,weather).snowy);shadow()},
+    conditions(mode:Preset,weather?:Weather){night.value=sky.set(mode,weather);river.set(mode,weather);weatherState=conditions(mode,weather);settle();shadow()},
+    surface(value:Finish){finish=value;settle()},
     season(value:Season){forest.season.value=seasons.indexOf(value)},
     reflections(on:boolean){river.toggle(on)},
     imagery(on:boolean){photos=on;stream()},
@@ -288,7 +299,7 @@ export function world(canvas:HTMLCanvasElement,report:(s:Stats)=>void,display:(h
     dispose(){
       alive=false
       driver?.dispose()
-      layers.dispose();life.dispose();sky.dispose();river.dispose()
+      layers.dispose();life.dispose();sky.dispose();river.dispose();mirror.dispose()
       for(const obj of [...citySites.children,...deck.children]){
         const mesh=obj as T.Mesh<T.BufferGeometry,T.Material>
         if(mesh instanceof T.InstancedMesh)mesh.dispose()

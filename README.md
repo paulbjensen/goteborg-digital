@@ -107,3 +107,9 @@ Compact convex masonry footprints can have hipped roofs generated from the neare
 Start **Test drive**, press **C** for the bonnet camera and choose **Night** in the lighting menu. The Polestar beam tracks steering, lane position and the raised road profile. Lamp pools and headlight beams are road shading effects. They do not illuminate nearby walls or cast dynamic shadows.
 
 With **City activity** enabled, the existing simulated traffic uses instanced fastbacks, estates, crossovers and buses. Painted panels, glazing, spinning wheel spokes and contact shading share resources across the fleet. Pedestrians and cyclists follow loops on the raised station pavement. Their strides and pedalling are procedural. The figures and vehicles are illustrative and can overlap. The original guided route and traffic signal logic are unchanged.
+
+## Phase 12 · Weather on streets and roofs
+
+Choose **Night rain** and start **Test drive** to see lit windows reflected in puddles. Press **C** for the bonnet view. For a sunset after rain, choose **Golden hour** and set **Surfaces** to **Wet**. Return to **Automatic** to follow the selected preset or live weather. **Snow** adds coverage to roofs, trees and verges, with worn wheel paths along the driving route. Pair it with **Winter** foliage for bare branches.
+
+The map uses surface shading. Low driving views on wet roads also capture a reflection up to 24 times per second at a maximum of 768 pixels on the long edge. A single plane follows the local road slope, so distant reflections can drift over changes in gradient. Tyre paths are procedural and the weather does not change driving grip.

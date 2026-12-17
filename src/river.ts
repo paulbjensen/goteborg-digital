@@ -3,13 +3,12 @@ import {conditions,type Preset,type Weather} from './climate'
 
 // Reflect the eye and its basis across the harbour datum. Reproject with
 // this exact matrix between captures so camera motion doesn't drag the image.
-export function mirrorView(camera:T.PerspectiveCamera,mirror:T.PerspectiveCamera){
+export function mirrorView(camera:T.PerspectiveCamera,mirror:T.PerspectiveCamera,point=new T.Vector3(),up=new T.Vector3(0,1,0)){
   const forward=camera.getWorldDirection(new T.Vector3())
-  forward.y*=-1
-  mirror.position.copy(camera.position)
-  mirror.position.y*=-1
+  forward.reflect(up)
+  mirror.position.copy(camera.position).sub(point).reflect(up).add(point)
   mirror.up.set(0,1,0).applyQuaternion(camera.quaternion)
-  mirror.up.y*=-1
+  mirror.up.reflect(up)
   mirror.lookAt(forward.add(mirror.position))
   mirror.projectionMatrix.copy(camera.projectionMatrix)
   mirror.projectionMatrixInverse.copy(camera.projectionMatrixInverse)
@@ -21,7 +20,7 @@ export function harbour(){
   mirror.layers.set(1)
   const target=new T.WebGLRenderTarget(1,1)
   const uniforms={
-    riverTime:{value:0},riverSun:{value:new T.Vector3()},
+    citySurface:{value:new T.Vector2()},riverTime:{value:0},riverSun:{value:new T.Vector3()},
     riverLight:{value:new T.Vector4()},riverImage:{value:target.texture},
     riverMatrix:{value:new T.Matrix4()},riverStrength:{value:0},
     riverWakes:{value:[new T.Vector3(),new T.Vector3()]}

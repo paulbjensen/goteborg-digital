@@ -1,8 +1,10 @@
+import type {RoadMirror} from './weatherSurface'
+import type {RiverUniforms} from './river'
 import {roadFinish} from './ground'
 import * as T from 'three'
 import {frame,length,span} from './route'
 
-export function road(night={value:0},beam=new T.Vector3(-100,0,0)){
+export function road(night={value:0},beam=new T.Vector3(-100,0,0),weather?:RiverUniforms,mirror?:RoadMirror){
   const group=new T.Group()
   const lanes:number[]=[],vertices:number[]=[],colors:number[]=[]
   const color=new T.Color()
@@ -74,7 +76,7 @@ export function road(night={value:0},beam=new T.Vector3(-100,0,0)){
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
   const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
-  roadFinish(mesh.material,night,beam)
+  roadFinish(mesh.material,night,beam,weather,mirror)
   mesh.receiveShadow=true
   group.add(mesh)
   return group

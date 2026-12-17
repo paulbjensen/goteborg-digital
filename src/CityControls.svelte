@@ -1,9 +1,11 @@
 <script lang="ts">
+  import {finishes,type Finish} from './weatherSurface'
   import {seasons,type Season} from './foliage'
   import {onDestroy} from 'svelte'
   import {presets,fetchWeather,type Weather,type Preset} from './climate'
   import type {world} from './world'
   let {city,observing}:{city:ReturnType<typeof world>,observing:boolean}=$props()
+  let surface=$state<Finish>('Automatic')
   let foliage=$state<Season>('Summer')
   let open=$state(false),reflections=$state(true),photos=$state(true),moving=$state(true),mode=$state<Preset>('Daylight')
   let clock=$state(''),status=$state(''),weather=$state<Weather>()
@@ -65,6 +67,11 @@
           {#each seasons as season}<option value={season}>{season}</option>{/each}
         </select>
       </label>
+      <label class="photo">Surfaces
+        <select bind:value={surface} onchange={e=>city.surface(e.currentTarget.value as Finish)}>
+          {#each finishes as finish}<option value={finish}>{finish}</option>{/each}
+        </select>
+      </label>
       <div class="choices">
         {#each presets as p}
           <button aria-pressed={mode===p} onclick={()=>choose(p)}>{p}</button>
@@ -89,6 +96,7 @@ select{font:inherit;margin-left:auto;background:#243944;color:white;border:1px s
 input{accent-color:#ff8456;width:17px;height:17px;margin:0}
 small,a{display:block;color:#ccdae1;margin-top:8px;font-size:12px}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:16px}
+.choices button:last-child:nth-child(odd){grid-column:span 2}
 .choices button{padding:11px 3px;border-radius:8px;background:#ffffff12;font-size:13px}
 .choices button:hover{background:#ffffff24}
 .choices button[aria-pressed=true]{color:#10232c;background:#ff8456}

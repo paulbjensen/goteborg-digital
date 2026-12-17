@@ -5,12 +5,13 @@ import * as T from 'three'
 // complete bays and floors, so windows always end at a building corner.
 export function finish(material:T.MeshLambertMaterial,night={value:0},atmosphere?:RiverUniforms){
   material.onBeforeCompile=shader=>{
+    shader.uniforms.citySurface=atmosphere?.citySurface??{value:new T.Vector2()}
     shader.uniforms.cityNight=night
     shader.uniforms.citySun=atmosphere?.riverSun??{value:new T.Vector3(0,1,0)}
     shader.uniforms.cityLight=atmosphere?.riverLight??{value:new T.Vector4(1,0,0,0)}
     shader.vertexShader='attribute vec3 surface; varying vec3 vPattern; varying vec3 vCity;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\n vPattern=surface; vCity=position;')
-    shader.fragmentShader='uniform vec3 citySun; uniform vec4 cityLight; uniform float cityNight; varying vec3 vPattern; varying vec3 vCity;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='uniform vec2 citySurface; uniform vec3 citySun; uniform vec4 cityLight; uniform float cityNight; varying vec3 vPattern; varying vec3 vCity;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       vec2 uvCity=vPattern.xy;
       bool retail=vPattern.z>10.;
@@ -110,6 +111,12 @@ export function finish(material:T.MeshLambertMaterial,night={value:0},atmosphere
         float fade=1.-smoothstep(.04,.23,max(pixel.x,pixel.y));
         float panelTone=fract(sin(dot(floor(uvCity*vec2(4.,1.)),vec2(13.71,5.23)))*874.);
         diffuseColor.rgb*=1.+((panelTone-.5)*.11-.19*seams-.13*flashing)*fade;
+      }
+      if(style>4.5){
+        float drift=.5+.24*sin(vCity.x*.65+vCity.z*.34)+.18*cos(vCity.z*1.4);
+        float accumulation=style>6.5?.36:.74;
+        diffuseColor.rgb*=1.-.32*citySurface.x;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.92),citySurface.y*(accumulation+.18*drift));
       }
     `).replace('#include <emissivemap_fragment>',`
       #include <emissivemap_fragment>

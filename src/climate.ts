@@ -1,7 +1,7 @@
 import {atmosphere} from './sky'
 import * as T from 'three'
 
-export const presets=['Daylight','Golden hour','Dawn','Blue hour','Night','Rain','Snow','Live Göteborg'] as const
+export const presets=['Daylight','Golden hour','Dawn','Blue hour','Night','Rain','Night rain','Snow','Live Göteborg'] as const
 export type Preset=typeof presets[number]
 export type Weather={temperature:number,cloud:number,precipitation:number,code:number}
 export function parseWeather(data:any):Weather{
@@ -32,9 +32,9 @@ export function conditions(preset:Preset,weather?:Weather,now=new Date()){
   const direction=live?solar(now):preset==='Golden hour'?new T.Vector3(-1,.16,.38).normalize():
     preset==='Dawn'?new T.Vector3(1,.08,.28).normalize():
     preset==='Blue hour'?new T.Vector3(-1,-.078,.25).normalize():
-    preset==='Night'?new T.Vector3(0,-1,0):new T.Vector3(-1100,1450,520).normalize()
+    (preset==='Night'||preset==='Night rain')?new T.Vector3(0,-1,0):new T.Vector3(-1100,1450,520).normalize()
   const snowy=preset==='Snow'||[71,73,75,77,85,86].includes(code)
-  const wet=snowy||preset==='Rain'||code>=51||(live&&(weather?.precipitation??0)>0)
+  const wet=snowy||preset==='Rain'||preset==='Night rain'||code>=51||(live&&(weather?.precipitation??0)>0)
   const cloud=live?weather?.cloud??0:wet?.96:preset==='Night'?.22:.36
   const daylight=T.MathUtils.smoothstep(direction.y,-.115,.12)
   const warm=(1-T.MathUtils.smoothstep(direction.y,.1,.44))*(1-cloud*.65)*T.MathUtils.smoothstep(direction.y,-.16,.025)

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {PerspectiveCamera,Scene,Vector3,Vector2,ShapeUtils} from 'three'
 import {build} from 'esbuild'
-const bundle=await build({stdin:{contents:"export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
-const {coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
+const bundle=await build({stdin:{contents:"export * from './src/weatherSurface'; export * from './src/fleet'; export * from './src/roofs'; export * from './src/trees'; export * from './src/foliage'; export * from './src/river'; export * from './src/ground'; export * from './src/mobility'; export * from './src/climate'; export * from './src/landmarks'; export * from './src/route'; export * from './src/road'; export * from './src/tiles'; export * from './src/world'; export * from './src/geometry'; export * from './src/terrain'",resolveDir:process.cwd()},bundle:true,format:'esm',write:false})
+const {surfaceState,roadMirror,coachwork,profiles,hipRoof,equipmentSite,frontageOwners,grove,plantings,harbour,mirrorView,covered,installTerrain,elevation,groundAt,divisions,mobility,traffic,signal,conditions,parseWeather,solar,landmarks,journey,length,frame,span,road,nearby,project,buildTile,places,size}=await import('data:text/javascript;base64,'+Buffer.from(bundle.outputFiles[0].contents).toString('base64'))
 test('Camera selects a bounded window with nearest tile first',()=>{
  const a=nearby(0,0,1)
  assert.equal(a.length,9)
@@ -300,4 +300,43 @@ test('Traffic models recycle and share the player clearance rules',()=>{
  life.update(0,{offset:-2,distance:d})
  assert.equal(count(),43)
  life.dispose()
+})
+
+test('Automatic surfaces follow weather with snow taking precedence over wetness',()=>{
+ assert.equal(conditions('Night rain').daylight,0)
+ for(const [preset,expected] of [['Night rain','Wet'],['Rain','Wet'],['Snow','Snow'],['Daylight','Dry']]){
+   const {wet,snowy}=conditions(preset)
+   assert.equal(surfaceState('Automatic',wet,snowy),expected)
+   for(const override of ['Dry','Wet','Snow'])assert.equal(surfaceState(override,wet,snowy),override)
+ }
+})
+
+test('Wet reflections follow the bridge grade and restore the deck and render target',()=>{
+ const d=span-120,f=frame(d),camera=new PerspectiveCamera(),scene=new Scene(),deck={visible:true}
+ const road=roadMirror(),previous={}
+ let target=previous,renders=0
+ const renderer={domElement:{width:1600,height:900},getRenderTarget:()=>target,
+   setRenderTarget:t=>target=t,render:(_,mirror)=>{
+     renders++
+     assert.equal(deck.visible,false)
+     assert.equal(target.width,768)
+     assert.ok(Math.abs(mirror.position.clone().sub(f.point).dot(f.up)+3)<1e-6)
+   }}
+ const tick=distance=>road.update(.01,renderer,scene,camera,deck,distance)
+ camera.position.copy(f.at(2,44))
+ tick(d)
+ camera.position.copy(f.at(2,3))
+ camera.lookAt(frame(d+30).point)
+ tick()
+ assert.equal(renders,0)
+ tick(d);tick(d)
+ assert.equal(renders,1)
+ assert.equal(road.uniforms.asphaltStrength.value,1)
+ tick()
+ assert.equal(road.uniforms.asphaltStrength.value,0)
+ renderer.render=()=>{throw Error('capture failed')}
+ assert.throws(()=>tick(d),/capture failed/)
+ assert.equal(target,previous)
+ assert.equal(deck.visible,true)
+ road.dispose()
 })
